@@ -1,0 +1,78 @@
+import CoreGraphics
+import Foundation
+
+public struct MarkupDocument: Equatable {
+    public let image: CGImage
+    public let scale: CGFloat
+    public private(set) var annotations: [Annotation]
+    /// Crop in image pixels; nil means no crop.
+    public var cropRect: CGRect? {
+        didSet { if cropRect != oldValue { isDirty = true } }
+    }
+    public private(set) var isDirty: Bool
+
+    public init(image: CGImage, scale: CGFloat) {
+        self.image = image
+        self.scale = scale
+        self.annotations = []
+        self.cropRect = nil
+        self.isDirty = false
+    }
+
+    public var imageSize: CGSize { CGSize(width: image.width, height: image.height) }
+
+    public func annotation(id: UUID) -> Annotation? {
+        annotations.first { $0.id == id }
+    }
+
+    public mutating func add(_ a: Annotation) {
+        annotations.append(a)
+        renumberSteps()
+        isDirty = true
+    }
+
+    /// Replaces by id; no-op if missing. Step numbers stay document-managed.
+    public mutating func update(_ a: Annotation) {
+        guard let i = annotations.firstIndex(where: { $0.id == a.id }) else { return }
+        annotations[i] = a
+        renumberSteps()
+        isDirty = true
+    }
+
+    public mutating func remove(id: UUID) {
+        guard let i = annotations.firstIndex(where: { $0.id == id }) else { return }
+        annotations.remove(at: i)
+        renumberSteps()
+        isDirty = true
+    }
+
+    public mutating func setCrop(_ rect: CGRect?) {
+        cropRect = rect
+    }
+
+    public mutating func markExported() {
+        isDirty = false
+    }
+
+    public func nextStepNumber() -> Int {
+        annotations.reduce(1) { count, a in
+            if case .step = a.kind { return count + 1 }
+            return count
+        }
+    }
+
+    public static func == (lhs: MarkupDocument, rhs: MarkupDocument) -> Bool {
+        lhs.image === rhs.image && lhs.scale == rhs.scale && lhs.annotations == rhs.annotations
+            && lhs.cropRect == rhs.cropRect && lhs.isDirty == rhs.isDirty
+    }
+
+    private mutating func renumberSteps() {
+        var n = 0
+        for i in annotations.indices {
+            if case .step(let center, _) = annotations[i].kind {
+                n += 1
+                annotations[i].kind = .step(center: center, number: n)
+            }
+        }
+    }
+}
