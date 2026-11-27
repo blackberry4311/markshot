@@ -73,6 +73,39 @@ import Testing
         #expect(out.width == 100 && out.height == 100)
     }
 
+    @Test func pixelateBlocksAlignToImageOrigin() {
+        // Cell-4 checker; cell (1,1) covering pixels 4..<8 is white. With the grid on the image origin the
+        // clamped first block of a rect starting at (4,4) is exactly that cell, so it stays pure white.
+        let img = TestImage.checker(width: 40, height: 40, cell: 4)
+        let px = TestImage.pixels(Pixelator.pixelate(img, rect: CGRect(x: 4, y: 4, width: 20, height: 20), blockSize: 8))
+        #expect(px[4][4] == (255, 255, 255, 255) as TestImage.RGBA)
+        #expect(px[7][7] == px[4][4])
+        // The next block (8..<16) mixes four cells: grey.
+        #expect(px[8][8].r > 100 && px[8][8].r < 160)
+    }
+
+    @Test func pixelateLeavesOutsideIdenticalToBase() {
+        let base = TestImage.checker(width: 100, height: 100, cell: 3)
+        var doc = MarkupDocument(image: base, scale: 1)
+        let rect = CGRect(x: 21.5, y: 13.2, width: 37, height: 41)
+        doc.add(Annotation(kind: .pixelate(rect), style: style(.red)))
+        let out = TestImage.pixels(render(doc))
+        let ref = TestImage.pixels(base)
+        let inside = rect.integral
+        var diffOutside = 0, changedInside = 0
+        for y in 0..<100 { for x in 0..<100 {
+            let same = out[y][x] == ref[y][x]
+            if inside.contains(CGPoint(x: x, y: y)) { if !same { changedInside += 1 } } else if !same { diffOutside += 1 }
+        } }
+        #expect(diffOutside == 0)
+        #expect(changedInside > 0)
+        // The rendered region matches the public full-image pixelate.
+        let expected = TestImage.pixels(Pixelator.pixelate(base, rect: rect, blockSize: Pixelator.blockSize(scale: 1)))
+        var mismatch = 0
+        for y in 0..<100 { for x in 0..<100 where out[y][x] != expected[y][x] { mismatch += 1 } }
+        #expect(mismatch == 0)
+    }
+
     @Test func blockSizeRule() {
         #expect(Pixelator.blockSize(scale: 1) == 8)
         #expect(Pixelator.blockSize(scale: 2) == 16)

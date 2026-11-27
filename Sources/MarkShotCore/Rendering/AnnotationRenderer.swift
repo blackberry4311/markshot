@@ -14,20 +14,23 @@ public enum AnnotationRenderer {
         return ctx
     }
 
-    /// Draws base image (with pixelate regions applied) then annotations in array order.
+    /// Draws the base image, then each pixelate region as a pixelated tile over it, then the other
+    /// annotations in array order. Only the pixelated rects are processed, so redraws stay cheap.
     /// `ctx` user space must already be image pixels, y-down (caller flips). Ignores cropRect.
     public static func draw(_ doc: MarkupDocument, in ctx: CGContext, excluding: Set<UUID> = []) {
         let visible = doc.annotations.filter { !excluding.contains($0.id) }
-        var base = doc.image
         let block = Pixelator.blockSize(scale: doc.scale)
-        for a in visible {
-            if case .pixelate(let r) = a.kind { base = Pixelator.pixelate(base, rect: r, blockSize: block) }
-        }
+        let height = CGFloat(doc.image.height)
         // CGContext.draw puts the image upright in y-up space; counter-flip for our y-down space.
         ctx.saveGState()
-        ctx.translateBy(x: 0, y: doc.imageSize.height)
+        ctx.translateBy(x: 0, y: height)
         ctx.scaleBy(x: 1, y: -1)
-        ctx.draw(base, in: CGRect(origin: .zero, size: doc.imageSize))
+        ctx.draw(doc.image, in: CGRect(x: 0, y: 0, width: CGFloat(doc.image.width), height: height))
+        for a in visible {
+            guard case .pixelate(let r) = a.kind,
+                  let tile = Pixelator.pixelatedTile(doc.image, rect: r, blockSize: block) else { continue }
+            ctx.draw(tile.image, in: Pixelator.tileRectInYUp(tile.rect, imageHeight: doc.image.height))
+        }
         ctx.restoreGState()
 
         for a in visible { draw(a, scale: doc.scale, in: ctx) }
