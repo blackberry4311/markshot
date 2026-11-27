@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MarkShotCore
 
@@ -56,5 +57,28 @@ import Testing
         let enabled = SystemScreenshotShortcuts.enabledBindings(from: nil)
         #expect(SystemScreenshotShortcuts.conflict(for: .macOSRegion, in: enabled) == .saveArea)
         #expect(SystemScreenshotShortcuts.conflict(for: .regionDefault, in: enabled) == nil)
+    }
+
+    @Test func plistBridgedValuesAreParsed() throws {
+        let source: [String: Any] = [
+            "30": ["enabled": true, "value": ["parameters": [65535, 18, 1179648], "type": "standard"]],
+            "31": ["enabled": false, "value": ["parameters": [65535, 21, 1441792], "type": "standard"]],
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: source, format: .binary, options: 0)
+        let object = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        let hotKeys = try #require(object as? [String: Any])
+        let enabled = SystemScreenshotShortcuts.enabledBindings(from: hotKeys)
+        #expect(enabled[.saveArea] == HotkeyBinding(keyCode: 18, modifiers: [.command, .shift]))
+        #expect(enabled[.copyArea] == nil)
+        #expect(enabled.count == 4)
+    }
+
+    @Test func conflictPicksLowestRawValueWhenSeveralMatch() {
+        let shared = HotkeyBinding(keyCode: 18, modifiers: [.command, .shift])
+        var enabled = SystemScreenshotShortcuts.enabledBindings(from: nil)
+        enabled[.copyArea] = shared
+        enabled[.saveScreen] = shared
+        enabled[.options] = shared
+        #expect(SystemScreenshotShortcuts.conflict(for: shared, in: enabled) == .saveScreen)
     }
 }
