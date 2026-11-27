@@ -46,8 +46,12 @@ final class CanvasNSView: NSView {
         didSet { needsDisplay = true }
     }
 
+    /// The tool as of the last tool-change notification, so `observeTool` knows what it switched from.
+    var observedTool: Tool
+
     init(state: EditorState) {
         self.state = state
+        self.observedTool = state.tool
         super.init(frame: .zero)
         observeTool()
         observeUndoRedo()
@@ -194,7 +198,9 @@ final class CanvasNSView: NSView {
     }
 
     /// Switching tools commits a text edit, updates the cursor and abandons any gesture of the previous
-    /// tool. Choosing Crop starts from the document's current crop.
+    /// tool. Choosing Crop starts from the document's current crop. Switching to a different tool other than
+    /// Select then clears the selection (after the commit, which may select the edited text), so the toolbar
+    /// shows and edits the new tool's style.
     private func observeTool() {
         withObservationTracking {
             _ = state.tool
@@ -203,6 +209,11 @@ final class CanvasNSView: NSView {
                 guard let self else { return }
                 self.commitTextEdit()
                 self.gesture = nil
+                let newTool = self.state.tool
+                if Tool.shouldClearSelection(from: self.observedTool, to: newTool) {
+                    self.state.selection = nil
+                }
+                self.observedTool = newTool
                 self.pendingCrop = self.state.tool == .crop ? self.state.document.cropRect : nil
                 self.window?.invalidateCursorRects(for: self)
                 self.observeTool()

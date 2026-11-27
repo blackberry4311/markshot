@@ -23,6 +23,13 @@ public enum Tool: CaseIterable, Sendable {
         self = tool
     }
 
+    /// Whether switching from `old` to `new` drops the selection. Moving to a different tool other than Select
+    /// clears it, so a colour or width pick goes to the new tool instead of restyling the old selection.
+    /// Switching to Select (or re-choosing the same tool) keeps it.
+    public static func shouldClearSelection(from old: Tool, to new: Tool) -> Bool {
+        new != old && new != .select
+    }
+
     /// The drawing tool that makes annotations of `kind`.
     public init(kind: AnnotationKind) {
         switch kind {
