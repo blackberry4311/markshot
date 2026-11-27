@@ -53,11 +53,12 @@ extension CanvasNSView {
             session.drag(to: clampedToVisible(p), constrained: false)
             self.gesture = .cropping(session)
         case .moving(let original, let start, _):
-            // Always from the mouse-down snapshot, clamped so part of the annotation stays on the visible image.
+            // Always from the mouse-down snapshot, clamped so part of the annotation (for lines, arrows and
+            // ellipses, part of the stroke itself) stays on the visible image.
             let scale = state.document.scale
             let delta = MoveClamp.clamp(CGVector(dx: p.x - start.x, dy: p.y - start.y),
-                                        bounds: original.bounds(scale: scale), within: visibleBounds,
-                                        minVisible: Self.minVisibleOnMove * scale)
+                                        annotation: original, within: visibleBounds,
+                                        minVisible: Self.minVisibleOnMove * scale, scale: scale)
             self.gesture = .moving(original: original, start: start, current: original.moved(by: delta))
         case .resizing(let original, let handle, _):
             self.gesture = .resizing(original: original, handle: handle,

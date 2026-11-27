@@ -106,4 +106,95 @@ import Testing
         let d = MoveClamp.clamp(CGVector(dx: -500, dy: 500), bounds: point, within: area, minVisible: 16)
         #expect(moved(point, by: d).origin == CGPoint(x: 0, y: 100))
     }
+
+    // MARK: - Per-kind clamp (lines, arrows, ellipses)
+
+    /// Points sampled along a moved segment that fall inside `area`.
+    private func insidePoints(_ s: CGPoint, _ e: CGPoint, in area: CGRect, samples: Int = 400) -> [CGPoint] {
+        (0...samples).map { i -> CGPoint in
+            let t = CGFloat(i) / CGFloat(samples)
+            return CGPoint(x: s.x + (e.x - s.x) * t, y: s.y + (e.y - s.y) * t)
+        }.filter { area.contains($0) }
+    }
+
+    private func endpoints(_ a: Annotation) -> (CGPoint, CGPoint) {
+        switch a.kind {
+        case .arrow(let s, let e), .line(let s, let e): return (s, e)
+        default: fatalError("not a segment")
+        }
+    }
+
+    @Test func antiDiagonalArrowStaysVisibleAndClickable() {
+        // Bottom-left → top-right (y points down), dragged hard toward the bottom-right corner. The box clamp
+        // alone would leave only the box's top-left corner on the area, which the segment never passes through.
+        let arrow = Annotation(kind: .arrow(start: CGPoint(x: 10, y: 90), end: CGPoint(x: 90, y: 10)), style: .default)
+        let d = MoveClamp.clamp(CGVector(dx: 500, dy: 500), annotation: arrow, within: area, minVisible: 16, scale: 1)
+        #expect(d.dx > 0 && d.dy > 0)  // it still moved toward the corner
+        let moved = arrow.moved(by: d)
+        let (s, e) = endpoints(moved)
+        let inside = insidePoints(s, e, in: area)
+        #expect(!inside.isEmpty)
+        // At least ~16 px of the segment is on the area.
+        let length = hypot(e.x - s.x, e.y - s.y)
+        #expect(CGFloat(inside.count) / 401 * length >= 15)
+        if let p = inside.first {
+            #expect(moved.hitTest(p, tolerance: 0, scale: 1))
+        }
+    }
+
+    @Test func antiDiagonalLineSlidesAlongAnEdge() {
+        // Dragging straight down past the bottom edge: the line keeps its full horizontal position and only the
+        // vertical move is limited, rather than the whole move being held.
+        let line = Annotation(kind: .line(start: CGPoint(x: 10, y: 90), end: CGPoint(x: 90, y: 10)), style: .default)
+        let d = MoveClamp.clamp(CGVector(dx: 5, dy: 500), annotation: line, within: area, minVisible: 16, scale: 1)
+        #expect(d.dx == 5)
+        #expect(d.dy > 0)
+        let (s, e) = endpoints(line.moved(by: d))
+        #expect(!insidePoints(s, e, in: area).isEmpty)
+    }
+
+    @Test func segmentMoveInsideIsUntouched() {
+        let line = Annotation(kind: .line(start: CGPoint(x: 10, y: 90), end: CGPoint(x: 90, y: 10)), style: .default)
+        let delta = CGVector(dx: 5, dy: -5)
+        #expect(MoveClamp.clamp(delta, annotation: line, within: area, minVisible: 16, scale: 1) == delta)
+    }
+
+    @Test func segmentClampIsDeterministicFromTheSnapshot() {
+        // Further drags past the limit give the same result: no jitter.
+        let arrow = Annotation(kind: .arrow(start: CGPoint(x: 10, y: 90), end: CGPoint(x: 90, y: 10)), style: .default)
+        let a = MoveClamp.clamp(CGVector(dx: 500, dy: 500), annotation: arrow, within: area, minVisible: 16, scale: 1)
+        let b = MoveClamp.clamp(CGVector(dx: 900, dy: 900), annotation: arrow, within: area, minVisible: 16, scale: 1)
+        #expect(abs(a.dx - b.dx) < 0.5 && abs(a.dy - b.dy) < 0.5)
+    }
+
+    @Test func largeEllipseCurveStaysVisible() {
+        // An ellipse bigger than the area, dragged toward the bottom-right: the box clamp alone leaves only the
+        // box's corner on the area, where the curve isn't.
+        let ellipse = Annotation(kind: .ellipse(CGRect(x: 0, y: 0, width: 400, height: 400)), style: .default)
+        let d = MoveClamp.clamp(CGVector(dx: 500, dy: 500), annotation: ellipse, within: area, minVisible: 16, scale: 1)
+        guard case .ellipse(let r) = ellipse.moved(by: d).kind else { Issue.record("not an ellipse"); return }
+        let curve = (0..<720).map { i -> CGPoint in
+            let a = CGFloat(i) / 720 * 2 * .pi
+            return CGPoint(x: r.midX + r.width / 2 * cos(a), y: r.midY + r.height / 2 * sin(a))
+        }
+        let inside = curve.filter { area.contains($0) }
+        // 720 samples over a ~1257 px perimeter: ≈1.75 px each, so ≥ 8 samples ≈ 14 px of curve.
+        #expect(inside.count >= 8)
+    }
+
+    @Test func otherKindsUseTheBoxClamp() {
+        let rect = Annotation(kind: .rect(CGRect(x: 10, y: 10, width: 40, height: 40)), style: .default)
+        let delta = CGVector(dx: 500, dy: -500)
+        #expect(MoveClamp.clamp(delta, annotation: rect, within: area, minVisible: 16, scale: 1)
+                == MoveClamp.clamp(delta, bounds: rect.bounds(scale: 1), within: area, minVisible: 16))
+    }
+
+    @Test func segmentAlreadyOutOfRangeIsNotPushedFurther() {
+        // Only 4 px of this line is on the area (e.g. after a crop); a move further out is held, a move back is taken.
+        let line = Annotation(kind: .line(start: CGPoint(x: 96, y: 50), end: CGPoint(x: 150, y: 50)), style: .default)
+        let out = MoveClamp.clamp(CGVector(dx: 2, dy: 0), annotation: line, within: area, minVisible: 16, scale: 1)
+        #expect(out.dx <= 0)
+        let back = MoveClamp.clamp(CGVector(dx: -10, dy: 0), annotation: line, within: area, minVisible: 16, scale: 1)
+        #expect(back.dx == -10)
+    }
 }
