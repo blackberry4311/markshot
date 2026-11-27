@@ -153,6 +153,9 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Own save folder option.** Auto-save follows the macOS screenshot folder (set in ⇧⌘5 → Options); add a "Choose…" override in Settings for people who want MarkShot files kept apart.
 - [ ] **Exact capture time in file names.** Auto-saved and shared files use the time the editor opened, which can be a second after the shot.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
+- [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
+- [ ] **One file when a thumbnail is dropped into the screenshot folder.** With auto-save on, dragging a thumbnail onto the Desktop (the default screenshot folder) leaves two files: the dropped copy and the auto-saved ` (2)`. Treat a drop into that folder as the save.
+- [ ] **Recover a discarded thumbnail.** With auto-save off, an ignored thumbnail is thrown away; a short "Undo" (or a recent-captures list in the menu bar) would make that safe.
 - [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–158 for v0.6–v0.8 have not been checked by hand yet).
 
 ### Done
