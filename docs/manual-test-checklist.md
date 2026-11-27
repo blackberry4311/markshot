@@ -242,10 +242,10 @@ Use a Retina display, plus a 1× display where noted.
 
 ## v0.9
 
-164. Open the editor and press P: the Pen button in the toolbar is selected (pencil tip icon, tooltip "Pen (P)") and the cursor over the image is a crosshair. Click Select (V) and back to Pen with the button: same result.
+164. Open the editor and press P: the Pen button in the toolbar is selected (pencil tip icon, tooltip "Pen (P)") and the cursor over the image is a crosshair.
 165. With the pen, drag a slow scribble, then a fast one: the stroke follows the mouse smoothly while you drag, and the stroke you get on release looks the same as the preview (no jump, no visible corners).
 166. Click once with the pen without moving: a dot appears in the current colour and width, selected.
-167. Pick another colour and width, then draw: the new stroke uses them. The other tools' colours and widths are unchanged, and the pen remembers its own.
+167. Pick another colour and width with the pen active, then draw: the new stroke uses them. Switch to Arrow, Rectangle and Text: they now use that same colour and width too (all tools except the highlighter share one style). Switch to Highlight: it keeps its own colour (yellow by default) and width.
 168. Start a stroke inside the image and drag it past the edge of the image (and, with a crop applied, past the crop edge): the stroke stays inside the visible area and follows the edge. Starting a stroke outside the image draws nothing.
 169. Select tool: click right on a stroke: it is selected, with a dashed outline around its bounds and no resize handles. Click inside the outline but away from the ink (e.g. in the hollow of a big loop): nothing is selected.
 170. Drag a selected stroke: it moves with the mouse and can't be pushed fully off the image. Press ⌫: it is deleted.
