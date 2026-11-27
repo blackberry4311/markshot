@@ -101,4 +101,58 @@ private func makeTempDir() throws -> URL {
         try Data("nope".utf8).write(to: file)
         #expect(throws: ImageLoadError.unreadable(file)) { try ImageLoader.load(file, fallbackScale: 1) }
     }
+
+    @Test func scaleForDPI() {
+        #expect(ImageLoader.scale(forDPI: 72) == 1)
+        #expect(ImageLoader.scale(forDPI: 96) == 1)
+        #expect(ImageLoader.scale(forDPI: 144) == 2)
+        #expect(ImageLoader.scale(forDPI: 216) == 3)
+        #expect(ImageLoader.scale(forDPI: 600) == 4)
+        #expect(ImageLoader.scale(forDPI: 36) == 1)
+    }
+
+    private func jpegData(_ image: CGImage, dpi: Double, orientation: Int? = nil) -> Data {
+        let data = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
+        var props: [CFString: Any] = [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi,
+                                      kCGImageDestinationLossyCompressionQuality: 1.0]
+        if let orientation { props[kCGImagePropertyOrientation] = orientation }
+        CGImageDestinationAddImage(dest, image, props as CFDictionary)
+        #expect(CGImageDestinationFinalize(dest))
+        return data as Data
+    }
+
+    @Test func jpegIgnoresDPI() throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("a.jpg")
+        try jpegData(TestImage.solid(width: 8, height: 8, r: 255, g: 0, b: 0), dpi: 144).write(to: file)
+        #expect(try ImageLoader.load(file, fallbackScale: 2).scale == 1)
+    }
+
+    @Test func pngDpi96IsOneX() throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("a.png")
+        try Exporter.pngData(TestImage.solid(width: 4, height: 3, r: 1, g: 2, b: 3), dpi: 96).write(to: file)
+        #expect(try ImageLoader.load(file, fallbackScale: 5).scale == 1)
+    }
+
+    @Test func jpegOrientation6OpensUpright() throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("o.jpg")
+        let ctx = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+        ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        ctx.fill(CGRect(x: 20, y: 0, width: 20, height: 20))
+        try jpegData(ctx.makeImage()!, dpi: 72, orientation: 6).write(to: file)
+        let r = try ImageLoader.load(file, fallbackScale: 2)
+        #expect(r.image.width == 20 && r.image.height == 40)
+        #expect(r.scale == 1)
+        let top = TestImage.pixel(r.image, x: 10, y: 5)
+        let bottom = TestImage.pixel(r.image, x: 10, y: 35)
+        #expect(top.r > 200 && top.b < 60)
+        #expect(bottom.b > 200 && bottom.r < 60)
+    }
 }
