@@ -37,7 +37,10 @@ extension Annotation {
         case .stroke(let points):
             let reach = tolerance + style.width.points * scale / 2
             guard points.count > 1 else { return points.first.map { hypot(p.x - $0.x, p.y - $0.y) <= reach } ?? false }
-            return zip(points, points.dropFirst()).contains { Self.distance(from: p, toSegment: $0, $1) <= reach }
+            // The ink is the smoothed curve, which cuts inside the polyline at corners.
+            return StrokePath.path(points)
+                .copy(strokingWithWidth: 2 * reach, lineCap: .round, lineJoin: .round, miterLimit: 10)
+                .contains(p)
         default:
             return bounds(scale: scale).insetBy(dx: -tolerance, dy: -tolerance).contains(p)
         }

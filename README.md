@@ -158,6 +158,7 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
 - [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
 - [ ] **Recover a discarded thumbnail.** With auto-save off, an ignored thumbnail is thrown away; a short "Undo" (or a recent-captures list in the menu bar) would make that safe.
+- [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
 - [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–174 for v0.6–v0.9 and the ⌘Q change have not been checked by hand yet).
 
 ### Done

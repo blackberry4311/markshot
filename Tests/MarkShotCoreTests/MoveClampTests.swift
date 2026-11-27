@@ -153,6 +153,18 @@ import Testing
         #expect(!insidePoints(s, e, in: area).isEmpty)
     }
 
+    @Test func diagonalStrokeKeepsInkVisibleWhenDraggedFar() {
+        // The box clamp alone would leave the box's empty bottom-left corner on the area while none of the ink is.
+        let big = CGRect(x: 0, y: 0, width: 1000, height: 1000)
+        let points = [CGPoint(x: 100, y: 100), CGPoint(x: 500, y: 500), CGPoint(x: 900, y: 900)]
+        let stroke = Annotation(kind: .stroke(points: points), style: .default)
+        let d = MoveClamp.clamp(CGVector(dx: -5000, dy: 5000), annotation: stroke, within: big, minVisible: 16, scale: 1)
+        let moved = points.map { CGPoint(x: $0.x + d.dx, y: $0.y + d.dy) }
+        let inside = zip(moved, moved.dropFirst()).flatMap { insidePoints($0, $1, in: big) }
+        #expect(!inside.isEmpty)
+        #expect(MoveClamp.visibleLength(moved, in: big) >= 15)
+    }
+
     @Test func segmentMoveInsideIsUntouched() {
         let line = Annotation(kind: .line(start: CGPoint(x: 10, y: 90), end: CGPoint(x: 90, y: 10)), style: .default)
         let delta = CGVector(dx: 5, dy: -5)

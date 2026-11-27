@@ -14,7 +14,7 @@ public enum MoveClamp {
     }
 
     /// Clamp a move of `annotation` by `delta`: the box clamp above first, then, for kinds drawn as a thin outline
-    /// (lines, arrows, ellipses), keep at least `min(minVisible, outline length, area's shorter side)` of the
+    /// (lines, arrows, ellipses, pen strokes), keep at least `min(minVisible, outline length, area's shorter side)` of the
     /// outline itself on `area`. A box corner on the area isn't enough for those: the segment or curve may not
     /// pass through it, leaving the annotation invisible (and a line or arrow impossible to click).
     ///
@@ -52,6 +52,8 @@ public enum MoveClamp {
         switch annotation.kind {
         case .arrow(let s, let e), .line(let s, let e):
             return [s, e]
+        case .stroke(let points) where points.count > 1:
+            return points
         case .ellipse(let rect):
             let r = rect.standardized
             let n = 96

@@ -159,6 +159,24 @@ import Testing
         #expect(a.hitTest(CGPoint(x: 50, y: 1), tolerance: 4, scale: 1))
         #expect(!a.hitTest(CGPoint(x: 50, y: 50), tolerance: 4, scale: 1))
         #expect(a.hitTest(CGPoint(x: 100, y: 60), tolerance: 4, scale: 1))
+        // The drawn curve cuts the corner: (87.5, 12.5) is on the ink but far from both polyline segments.
+        #expect(a.hitTest(CGPoint(x: 87.5, y: 12.5), tolerance: 0, scale: 1))
+    }
+
+    private var dot: Annotation {
+        Annotation(kind: .stroke(points: [CGPoint(x: 50, y: 50)]),
+                   style: AnnotationStyle(color: .red, width: .medium, fontSize: 18))
+    }
+
+    @Test func strokeDotHitTest() {
+        let reach = 4 + StrokeWidth.medium.points / 2
+        #expect(dot.hitTest(CGPoint(x: 50 + reach - 0.5, y: 50), tolerance: 4, scale: 1))
+        #expect(!dot.hitTest(CGPoint(x: 50 + reach + 0.5, y: 50), tolerance: 4, scale: 1))
+    }
+
+    @Test func strokeDotBoundsAreInsetPoint() {
+        let half = StrokeWidth.medium.points * 2 / 2
+        #expect(dot.bounds(scale: 2) == CGRect(x: 50 - half, y: 50 - half, width: 2 * half, height: 2 * half))
     }
 
     @Test func strokeMovedMovesEveryPoint() {

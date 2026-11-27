@@ -227,6 +227,9 @@ import Testing
         doc.add(Annotation(kind: .rect(r(30, 140, 50, 40)), style: style(.black, .thick)))
         doc.add(Annotation(kind: .step(center: p(150, 160), number: 7), style: style(.yellow)))
         doc.add(Annotation(kind: .line(start: p(20, 190), end: p(180, 185)), style: style(.red, .medium)))
+        doc.add(Annotation(kind: .stroke(points: [p(15, 100), p(40, 125), p(15, 135), p(60, 110), p(55, 95)]),
+                           style: style(.blue, .thick)))
+        doc.add(Annotation(kind: .stroke(points: [p(185, 120)]), style: style(.green, .thick)))
         doc.add(Annotation(kind: .highlight(r(100, 100, 70, 25)), style: style(.yellow)))
         doc.add(Annotation(kind: .pixelate(r(90, 135, 40, 30)), style: style(.black)))
         return doc
@@ -320,5 +323,16 @@ import Testing
         #expect(StrokePath.path([CGPoint(x: 5, y: 5)]).isEmpty)
         let box = StrokePath.path([CGPoint(x: 10, y: 20), CGPoint(x: 40, y: 60)]).boundingBoxOfPath
         #expect(box == CGRect(x: 10, y: 20, width: 30, height: 40))
+    }
+
+    @Test func strokePathSmoothsCorners() {
+        let pts = [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 100, y: 100)]
+        let path = StrokePath.path(pts)
+        // The curve passes through segment midpoints, not the middle vertex.
+        let thin = path.copy(strokingWithWidth: 1, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
+        #expect(!thin.contains(CGPoint(x: 100, y: 0)))
+        #expect(!path.contains(CGPoint(x: 100, y: 0)))
+        #expect(thin.contains(CGPoint(x: 50, y: 0)))
+        #expect(CGRect(x: 0, y: 0, width: 100, height: 100).contains(path.boundingBoxOfPath))
     }
 }
