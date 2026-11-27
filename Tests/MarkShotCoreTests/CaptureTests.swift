@@ -37,9 +37,9 @@ private func makeTempDir() throws -> URL {
 @Suite struct CaptureTests {
     let out = URL(fileURLWithPath: "/tmp/x.png")
 
-    @Test func regionArgs() { #expect(CaptureMode.region.arguments(output: out) == ["-i", "-s", "-x", "/tmp/x.png"]) }
-    @Test func windowArgs() { #expect(CaptureMode.window.arguments(output: out) == ["-i", "-w", "-o", "-x", "/tmp/x.png"]) }
-    @Test func fullScreenArgs() { #expect(CaptureMode.fullScreen.arguments(output: out) == ["-x", "-m", "/tmp/x.png"]) }
+    @Test func regionArgs() { #expect(CaptureMode.region.arguments(output: out) == ["-i", "-s", "/tmp/x.png"]) }
+    @Test func windowArgs() { #expect(CaptureMode.window.arguments(output: out) == ["-i", "-w", "-o", "/tmp/x.png"]) }
+    @Test func fullScreenArgs() { #expect(CaptureMode.fullScreen.arguments(output: out) == ["-m", "/tmp/x.png"]) }
 
     @Test func usesSystemScreencapture() async throws {
         let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }

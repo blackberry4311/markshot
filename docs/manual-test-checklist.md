@@ -158,3 +158,7 @@ Use a Retina display, plus a 1× display where noted.
 
 **Last minors (Task 1)**
 103. Code-review-only: a clipboard failure can't be forced by hand. In `EditorWindowController.copyImage`, a failed `Exporter.copy` shows a sheet "Couldn’t copy the image" ("Try again.") and returns false, so Copy & Close in the close prompt leaves the window open with that sheet showing.
+
+## Capture sound
+
+104. Each capture (region, window, full screen, and Ctrl-Shift-4) plays the macOS shutter sound when the picture is taken. Pressing Esc to cancel plays no sound. With "Play user interface sound effects" turned off in System Settings > Sound, no sound plays.

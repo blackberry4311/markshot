@@ -6,9 +6,9 @@ public enum CaptureMode: CaseIterable, Sendable {
     /// Arguments for `/usr/sbin/screencapture`, writing to `output`.
     public func arguments(output: URL) -> [String] {
         switch self {
-        case .region: return ["-i", "-s", "-x", output.path]
-        case .window: return ["-i", "-w", "-o", "-x", output.path]
-        case .fullScreen: return ["-x", "-m", output.path]
+        case .region: return ["-i", "-s", output.path]
+        case .window: return ["-i", "-w", "-o", output.path]
+        case .fullScreen: return ["-m", output.path]
         }
     }
 }
