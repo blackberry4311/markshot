@@ -325,6 +325,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         }
         if canvas.frame.size != size { canvas.setFrameSize(size) }
         canvas.needsDisplay = true
+        // The transform can change without a frame change (e.g. View ▸ Zoom while the clip view is larger
+        // than the image), so the inline text editor is re-laid out here too, not only in setFrameSize.
+        canvas.syncTextEditor()
     }
 
     @objc func zoomIn(_ sender: Any?) { setZoom(canvas.transform.zoom * Self.zoomStep) }
