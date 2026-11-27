@@ -45,7 +45,7 @@ final class AppCoordinator: NSObject {
         }
     }
 
-    @objc func openImage() {
+    func openImage() {
         NSApp.activate()
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
@@ -63,6 +63,7 @@ final class AppCoordinator: NSObject {
         let state = EditorState(document: MarkupDocument(image: loaded.image, scale: loaded.scale))
         let editor = EditorWindowController(state: state)
         editor.captureURL = captureURL
+        editor.onClose = { [weak self] in self?.editorDidClose($0) }
         if captureURL == nil { editor.window?.title = url.lastPathComponent }
 
         if editors.isEmpty {
@@ -75,7 +76,7 @@ final class AppCoordinator: NSObject {
         editor.window?.makeKeyAndOrderFront(nil)
     }
 
-    func editorDidClose(_ c: EditorWindowController) {
+    private func editorDidClose(_ c: EditorWindowController) {
         editors.removeAll { $0 === c }
         if editors.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
@@ -107,9 +108,10 @@ final class AppCoordinator: NSObject {
 
     // MARK: - Main menu (shown only while the app is .regular)
 
-    /// Minimal main menu; every item but Open Image… is nil-targeted, so it goes to whatever has keyboard
-    /// focus (a text field such as the Save panel's name field handles Cut / Copy / Paste / Select All itself;
-    /// on the canvas, Copy reaches `EditorWindowController.copy(_:)` and Cut / Paste / Select All are disabled).
+    /// Minimal main menu; every item is nil-targeted, so it goes to whatever has keyboard focus (a text field
+    /// such as the Save panel's name field handles Cut / Copy / Paste / Select All itself; on the canvas, Copy
+    /// reaches `EditorWindowController.copy(_:)` and Cut / Paste / Select All are disabled). Open Image… is
+    /// handled by no window and reaches the app delegate at the end of the responder chain.
     /// Titles, actions and key equivalents come from the shortcut table (`Shortcuts.all` for the chords,
     /// `EditorWindowController.shortcutAction(for:)` for the rest). While the canvas or the inline text editor
     /// has focus, the editor window handles the same chords before this menu sees them
@@ -145,7 +147,6 @@ final class AppCoordinator: NSObject {
     private func menuItem(_ command: ShortcutCommand) -> NSMenuItem {
         let action = EditorWindowController.shortcutAction(for: command)
         let item = NSMenuItem(title: action.menuTitle, action: action.selector, keyEquivalent: "")
-        if command == .open { item.target = self }  // Open Image… goes to the coordinator, not the focus
         if let chord = Shortcuts.menuChord(for: command) {
             item.keyEquivalent = chord.key
             item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)

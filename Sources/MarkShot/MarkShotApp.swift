@@ -20,13 +20,19 @@ struct MarkShotApp: App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, OpenImageResponder {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Captures left behind by a run that crashed or was killed. Done before the coordinator exists,
         // so no capture of this run can be in progress yet.
         TempCaptures.removeStale(in: FileManager.default.temporaryDirectory)
         // Create the coordinator at launch so the global hotkey is registered before the menu is opened.
         _ = AppCoordinator.shared
+    }
+
+    /// File ▸ Open Image… (and ⌘O): its nil-targeted menu item reaches the app delegate through the responder
+    /// chain whether or not an editor window is key. The menu bar extra's button calls the coordinator directly.
+    @MainActor @objc func openImage(_ sender: Any?) {
+        AppCoordinator.shared.openImage()
     }
 
     /// Quit (menu bar extra or ⌘Q) skips the per-window close sheet, so ask once for all editors

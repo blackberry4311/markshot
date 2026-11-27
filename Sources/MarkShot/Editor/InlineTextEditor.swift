@@ -192,16 +192,37 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 @MainActor
 private final class HaloLayoutManager: NSLayoutManager {
     var haloOutline: CGFloat = 0
-    /// True during the stroke pass: `showCGGlyphs` strokes and does not fill.
+    /// True during the stroke pass: `showCGGlyphs` strokes and does not fill, and underlines (such as the
+    /// marked-text underline while typing with an input method) and strikethroughs are skipped, so the fill
+    /// pass draws them once.
     private var strokeOnly = false
 
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         if haloOutline > 0 {
             strokeOnly = true
+            defer { strokeOnly = false }
             super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
-            strokeOnly = false
         }
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
+    }
+
+    override func drawUnderline(forGlyphRange glyphRange: NSRange, underlineType underlineVal: NSUnderlineStyle,
+                                baselineOffset: CGFloat, lineFragmentRect lineRect: NSRect,
+                                lineFragmentGlyphRange lineGlyphRange: NSRange, containerOrigin: NSPoint) {
+        guard !strokeOnly else { return }
+        super.drawUnderline(forGlyphRange: glyphRange, underlineType: underlineVal, baselineOffset: baselineOffset,
+                            lineFragmentRect: lineRect, lineFragmentGlyphRange: lineGlyphRange,
+                            containerOrigin: containerOrigin)
+    }
+
+    override func drawStrikethrough(forGlyphRange glyphRange: NSRange,
+                                    strikethroughType strikethroughVal: NSUnderlineStyle,
+                                    baselineOffset: CGFloat, lineFragmentRect lineRect: NSRect,
+                                    lineFragmentGlyphRange lineGlyphRange: NSRange, containerOrigin: NSPoint) {
+        guard !strokeOnly else { return }
+        super.drawStrikethrough(forGlyphRange: glyphRange, strikethroughType: strikethroughVal,
+                                baselineOffset: baselineOffset, lineFragmentRect: lineRect,
+                                lineFragmentGlyphRange: lineGlyphRange, containerOrigin: containerOrigin)
     }
 
     override func showCGGlyphs(_ glyphs: UnsafePointer<CGGlyph>, positions: UnsafePointer<CGPoint>, count: Int,

@@ -133,7 +133,7 @@ public struct DrawingSession {
                          y: min(max(start.y, a.minY), a.maxY - h), width: w, height: h)
         let gap = 40 * scale
         let candidates = [
-            CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + gap),
+            Self.tail(below: box, scale: scale),
             CGPoint(x: box.minX + box.width * 0.25, y: box.minY - gap),
             CGPoint(x: box.maxX + gap, y: box.midY),
             CGPoint(x: box.minX - gap, y: box.midY),

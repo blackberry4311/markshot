@@ -74,15 +74,15 @@ public enum AnnotationRenderer {
         }
     }
 
-    /// Shadow offset and blur ignore the CTM: they are applied in base space. Map the image-space shadow
-    /// (1 pt down, 3 pt blur) through the CTM to device pixels, then divide by `backingScale`, the device
-    /// pixels per base-space unit (a Retina window's base space is points). Correct for the y-up bitmap from
-    /// `makeContext` (backing 1) and for a flipped, zoomed NSView on any display.
     /// Shadow offset and blur in image-space points (times the annotation scale), shared by the drawing and
     /// the layer clip.
     static let shadowOffsetPoints: CGFloat = 1
     static let shadowBlurPoints: CGFloat = 3
 
+    /// Shadow offset and blur ignore the CTM: they are applied in base space. Map the image-space shadow
+    /// (1 pt down, 3 pt blur) through the CTM to device pixels, then divide by `backingScale`, the device
+    /// pixels per base-space unit (a Retina window's base space is points). Correct for the y-up bitmap from
+    /// `makeContext` (backing 1) and for a flipped, zoomed NSView on any display.
     static func shadowGeometry(scale: CGFloat, backingScale: CGFloat,
                                in ctx: CGContext) -> (offset: CGSize, blur: CGFloat) {
         let t = ctx.userSpaceToDeviceSpaceTransform

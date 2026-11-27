@@ -13,6 +13,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// The temporary capture file, if this editor came from a capture; deleted on close.
     /// Nil for Open Image, whose file is the user's and is never deleted.
     var captureURL: URL?
+    /// Called once the window is closing, after the capture file is deleted; the owner forgets the editor.
+    var onClose: ((EditorWindowController) -> Void)?
 
     private let scrollView = NSScrollView()
     private let canvas: CanvasNSView
@@ -174,7 +176,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification,
                                                   object: scrollView.contentView)
         deleteCaptureFile()
-        AppCoordinator.shared.editorDidClose(self)
+        onClose?(self)
     }
 
     /// Deletes the temporary capture file, if any. Called on window close and on app quit.
@@ -256,14 +258,15 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     ///   as the main menu's Cut / Paste / Select All would do. ⌘Z / ⇧⌘Z undo and redo typing only; with
     ///   nothing left they do nothing (never the document). ⌘C has none: it commits the edit and copies the image.
     /// A command with neither (Quit, Open) is left to the main menu.
-    /// Undo / Redo name `CanvasNSView` only to spell the `undo:` / `redo:` selectors; like every item but Open
-    /// they are nil-targeted, so whichever responder has focus (canvas, a text field) handles them.
+    /// Undo / Redo name `CanvasNSView` only to spell the `undo:` / `redo:` selectors. Every item is
+    /// nil-targeted, so whichever responder has focus (canvas, a text field) handles it; Open Image… has no
+    /// handler in the window and goes on up the chain to the app delegate (`OpenImageResponder`).
     static func shortcutAction(for command: ShortcutCommand) -> ShortcutAction {
         switch command {
         case .quit:
             ShortcutAction("Quit MarkShot", #selector(NSApplication.terminate(_:)))
         case .open:
-            ShortcutAction("Open Image…", #selector(AppCoordinator.openImage))
+            ShortcutAction("Open Image…", #selector(OpenImageResponder.openImage(_:)))
         case .close:
             ShortcutAction("Close", #selector(NSWindow.performClose(_:)), editor: { $0.window?.performClose(nil) })
         case .save:
@@ -448,33 +451,23 @@ struct ShortcutAction {
     }
 }
 
-extension NSEvent.ModifierFlags {
-    /// A chord's modifiers as a menu item's `keyEquivalentModifierMask`.
-    init(_ modifiers: KeyModifiers) {
-        self = []
-        if modifiers.contains(.command) { insert(.command) }
-        if modifiers.contains(.shift) { insert(.shift) }
-        if modifiers.contains(.option) { insert(.option) }
-        if modifiers.contains(.control) { insert(.control) }
-    }
+/// The app-level Open Image… action. Its menu item is nil-targeted, so the action travels up the responder
+/// chain to the app delegate, which implements it; the editor never names the app layer.
+@MainActor @objc protocol OpenImageResponder {
+    func openImage(_ sender: Any?)
 }
 
 private extension KeyModifiers {
-    /// The device-independent modifiers of an event, ignoring Caps Lock, numeric-pad and function-key flags.
-    /// Nil when another flag (Help) is held: no chord matches then, as before the move to `KeyChord`.
+    /// An event's modifiers (see `KeyModifiers.init?(raw:)`), mapped through the core mirror's raw value.
     init?(_ flags: NSEvent.ModifierFlags) {
-        let flags = flags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
-        let mapped: [(NSEvent.ModifierFlags, KeyModifiers)] = [
-            (.command, .command), (.shift, .shift), (.option, .option), (.control, .control),
-        ]
-        var result: KeyModifiers = []
-        var rest = flags
-        for (flag, modifier) in mapped where flags.contains(flag) {
-            result.insert(modifier)
-            rest.remove(flag)
-        }
-        guard rest.isEmpty else { return nil }
-        self = result
+        self.init(raw: RawModifierFlags(rawValue: flags.intersection(.deviceIndependentFlagsMask).rawValue))
+    }
+}
+
+extension NSEvent.ModifierFlags {
+    /// A chord's modifiers as a menu item's `keyEquivalentModifierMask`.
+    init(_ modifiers: KeyModifiers) {
+        self.init(rawValue: modifiers.raw.rawValue)
     }
 }
 

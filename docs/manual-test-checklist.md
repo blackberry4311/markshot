@@ -127,7 +127,7 @@ Use a Retina display, plus a 1× display where noted.
 86. Add and move several annotations at a fixed zoom (⌘+): the window doesn't resize or jump. Apply a crop, then undo and redo it: the window still refits to the crop each time, and choosing or leaving the crop tool still shows the whole image or the crop.
 
 **Core rules (Task 4)**
-87. Crop an image with no annotations, press ⌘C, then remove the crop (crop tool, ⌫, Enter) and press ⌘W: the close prompt appears. Cancel, press ⌘Z (the crop is back, as copied), then ⌘W: the window closes with no prompt. Without copying, crop and then remove the crop, then ⌘W: no prompt (as in v0.2).
+87. Crop an image with no annotations, press ⌘C, then remove the crop (crop tool, ⌫, Enter) and press ⌘W: the close prompt appears. Cancel, press ⌘Z (the crop is back, as copied), then ⌘W: the window closes with no prompt. Without copying, crop and then remove the crop, then ⌘W: no prompt (as in v0.2). *(v0.4: the first sentence is superseded by item 96, which expects no prompt there.)*
 88. Apply a tight crop that leaves only a few points of a line or arrow showing at the crop's edge. Drag it mostly along the edge with a slight outward drift: it follows the drag along the edge instead of snapping back to where it started, and never shows less of itself than when the drag began. Drag it back in: it moves freely.
 89. Switch to the Select tool (V), click a highlight to select it, and pick a colour: the highlight recolours. Press A and draw an arrow: it keeps the arrow's own colour (switching to A clears the selection). Press H and draw a highlight: it uses the colour just picked. Also: with H current, draw a highlight (it stays selected) and pick a colour: it recolours and the next highlight uses that colour. With nothing selected, a colour pick goes to the current tool.
 90. Every editor shortcut still works with the canvas focused: ⌘+ (with or without Shift), ⌘=, ⌘−, ⌘0, ⌘W, ⌘C, ⌥⌘C (1× copy, not a full copy), ⌘S, ⌘Z, ⇧⌘Z (redo, not undo). While typing in a text annotation: ⌘X, ⌘V, ⌘A, ⌘Z and ⇧⌘Z act on the text. With Caps Lock on, ⌘Z still undoes and ⌘C still copies.
@@ -147,3 +147,9 @@ Use a Retina display, plus a 1× display where noted.
 
 **Callout tail placement (Task 2)**
 98. Crop to a short, wide strip (about 100 pt tall), then click the callout tool near the top of the crop: the callout's tail points sideways (right, or left near the right edge) instead of vanishing, and the tail stays inside the crop. In a crop too small for the box and any tail, the callout shows no tail.
+
+**Open Image routing, modifiers and halo (Task 3)**
+99. With no editor open, choose Open Image… from the menu bar extra: the Open panel appears. Pick an image; with its editor focused (canvas has focus), choose File ▸ Open Image…, then cancel and press ⌘O: the Open panel appears both times. Also while typing in a text annotation, ⌘O opens the panel.
+100. With an editor open, minimise it with the window's yellow button so MarkShot stays the active app (its menu bar still shows) but no editor window is key: File ▸ Open Image… is enabled and opens the panel, and so does ⌘O.
+101. With Caps Lock on, ⌘O, ⌘Z and ⌘C still work with the canvas focused, and the File, Edit and View menus still show the same shortcuts as item 91.
+102. Add a text annotation and type Japanese with an input method (e.g. Japanese – Romaji, type "nihongo" before confirming): the marked (uncommitted) text shows a single underline, not a doubled or thicker one, and the white halo still surrounds the glyphs. Confirm with Return: the underline goes away and the text keeps its halo.

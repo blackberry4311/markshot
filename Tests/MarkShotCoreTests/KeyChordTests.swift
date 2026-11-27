@@ -2,18 +2,18 @@ import Testing
 @testable import MarkShotCore
 
 @Suite struct KeyChordTests {
-    // The editor's zoom-in pair, from the app's shortcut table.
-    private let zoomIn = Shortcuts.chords(for: .zoomIn)
+    // The editor's zoom-in pair (⌘+ and ⌘=), taken from the app's shortcut table rather than repeated here.
+    private let zoomIn = Shortcuts.all.filter { $0.command == .zoomIn }.map(\.chord)
 
     private func zoomInMatches(_ characters: String, _ modifiers: KeyModifiers) -> Bool {
         zoomIn.contains { $0.matches(characters: characters, modifiers: modifiers) }
     }
 
     @Test func commandEqualsIgnoringShiftMatchesEqualsAndPlus() {
-        let equals = KeyChord(key: "=", modifiers: .command, ignoresShift: true)
-        #expect(equals.matches(characters: "=", modifiers: .command))
-        #expect(equals.matches(characters: "=", modifiers: [.command, .shift]))
+        #expect(zoomIn.count == 2)
+        #expect(zoomIn.allSatisfy { $0.ignoresShift })
         #expect(zoomInMatches("=", .command))
+        #expect(zoomInMatches("=", [.command, .shift]))
         #expect(zoomInMatches("+", .command))
         #expect(zoomInMatches("+", [.command, .shift]))
         // Shift is ignored, nothing else is.
