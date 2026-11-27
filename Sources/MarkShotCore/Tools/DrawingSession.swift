@@ -1,0 +1,100 @@
+import CoreGraphics
+import Foundation
+
+/// One in-progress mouse gesture for a tool. All coordinates are image pixels (top-left origin).
+public struct DrawingSession {
+    public static let minimumDragSize: CGFloat = 4
+
+    private let tool: Tool
+    private let style: AnnotationStyle
+    private let start: CGPoint
+    private let imageSize: CGSize
+    private let scale: CGFloat
+    private let nextStepNumber: Int
+    private let id = UUID()
+    private var current: CGPoint
+    private var constrained = false
+
+    public init(tool: Tool, style: AnnotationStyle, start: CGPoint, imageSize: CGSize, scale: CGFloat, nextStepNumber: Int) {
+        self.tool = tool
+        self.style = style
+        self.start = start
+        self.imageSize = imageSize
+        self.scale = scale
+        self.nextStepNumber = nextStepNumber
+        self.current = start
+    }
+
+    public mutating func drag(to p: CGPoint, constrained: Bool) {
+        current = p
+        self.constrained = constrained
+    }
+
+    /// Normalized rect from start to the current point (square when constrained for rect/ellipse),
+    /// clamped to the image bounds.
+    public var currentRect: CGRect {
+        var end = current
+        if constrained, tool == .rect || tool == .ellipse {
+            let dx = current.x - start.x, dy = current.y - start.y
+            let side = max(abs(dx), abs(dy))
+            end = CGPoint(x: start.x + (dx < 0 ? -side : side), y: start.y + (dy < 0 ? -side : side))
+        }
+        let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
+                          width: abs(end.x - start.x), height: abs(end.y - start.y))
+        return rect.intersection(CGRect(origin: .zero, size: imageSize))
+    }
+
+    /// What `finish()` would return right now (including nil below the minimum size).
+    public var preview: Annotation? { build() }
+
+    public func finish() -> Annotation? { build() }
+
+    private var isTiny: Bool {
+        let r = currentRect
+        return r.isNull || (r.width < Self.minimumDragSize && r.height < Self.minimumDragSize)
+    }
+
+    private func build() -> Annotation? {
+        let kind: AnnotationKind
+        switch tool {
+        case .select, .crop:
+            return nil
+        case .arrow, .line:
+            let end = lineEnd
+            guard abs(end.x - start.x) >= Self.minimumDragSize || abs(end.y - start.y) >= Self.minimumDragSize else { return nil }
+            kind = tool == .arrow ? .arrow(start: start, end: end) : .line(start: start, end: end)
+        case .rect:
+            guard !isTiny else { return nil }
+            kind = .rect(currentRect)
+        case .ellipse:
+            guard !isTiny else { return nil }
+            kind = .ellipse(currentRect)
+        case .highlight:
+            guard !isTiny else { return nil }
+            kind = .highlight(currentRect)
+        case .pixelate:
+            guard !isTiny else { return nil }
+            kind = .pixelate(currentRect)
+        case .text:
+            kind = .text(origin: start, string: "")
+        case .step:
+            kind = .step(center: start, number: nextStepNumber)
+        case .callout:
+            let box = isTiny
+                ? CGRect(x: start.x, y: start.y, width: 160 * scale, height: 60 * scale)
+                : currentRect
+            let tail = CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + 40 * scale)
+            kind = .callout(box: box, tail: tail, string: "")
+        }
+        return Annotation(id: id, kind: kind, style: style)
+    }
+
+    private var lineEnd: CGPoint {
+        guard constrained else { return current }
+        let dx = current.x - start.x, dy = current.y - start.y
+        let length = hypot(dx, dy)
+        let step = CGFloat.pi / 4
+        let angle = (atan2(dy, dx) / step).rounded() * step
+        return CGPoint(x: start.x + length * cos(angle), y: start.y + length * sin(angle))
+    }
+}
