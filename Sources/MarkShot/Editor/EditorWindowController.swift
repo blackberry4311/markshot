@@ -101,7 +101,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
     /// Opens the window sized by `fittedContentSize` for the document's visible area, centered on the
     /// screen under the mouse. The window is never narrower than the toolbar.
     private func placeWindow() {
-        guard let window, let screen = Self.screenUnderMouse() else { return }
+        guard let window, let screen = NSScreen.underMouse else { return }
         let bar = toolbar.fittingSize
         window.contentMinSize = NSSize(width: max(Self.minContentSize.width, bar.width.rounded(.up)),
                                        height: Self.minContentSize.height + bar.height)
@@ -116,7 +116,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
     /// visible area (the crop, or the whole image), keeping the top-left corner and staying on screen.
     /// In crop mode (undo/redo there) it is sized for what Select will show, so leaving the tool needs no refit.
     private func fitWindowToCrop() {
-        guard let window, let screen = window.screen ?? Self.screenUnderMouse() else { return }
+        guard let window, let screen = window.screen ?? NSScreen.underMouse else { return }
         let visible = screen.visibleFrame
         let frame = WindowFit.frame(keepingTopLeftOf: window.frame, size: fittedFrameSize(visibleFrame: visible),
                                     within: visible)
@@ -136,11 +136,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         return window.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size
     }
 
-    private static func screenUnderMouse() -> NSScreen? {
-        let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-    }
-
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         state.undoManager
     }
@@ -156,12 +151,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         // Never close underneath an attached sheet (the Save panel or this close prompt).
         guard sender.attachedSheet == nil else { return false }
-        if UserDefaults.standard.bool(forKey: SettingsKeys.autoSaveOnClose) {
+        if SettingsKeys.autoSavesOnClose {
             switch autoSaveIfNeeded() {
             case .success:
                 return true
             case .failure(let error):
-                showAutoSaveFailed(error)
+                showSaveFailed(error)
                 return false
             }
         }
@@ -225,21 +220,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         canvas.commitTextEdit()
         guard AutoSaveRule.shouldSave(isCapture: isCapture, current: DocumentContent(state.document),
                                       savedToFile: state.savedToFileContent) else { return .success(nil) }
-        let folder = ScreenshotFolder.current()
-        let name = Exporter.defaultFileName(for: isCapture ? createdAt : Date())
-        let url = UniqueFileName.url(in: folder, name: name,
-                                     exists: { FileManager.default.fileExists(atPath: $0.path) })
-        do {
-            try Exporter.save(state.document, to: url)
-        } catch {
-            return .failure(AutoSaveFailure(folder: folder, underlying: error))
+        switch ScreenshotSaver.save(state.document, capturedAt: isCapture ? createdAt : Date()) {
+        case .success(let url):
+            state.markSavedToFile()
+            return .success(url)
+        case .failure(let failure):
+            return .failure(failure)
         }
-        state.markSavedToFile()
-        return .success(url)
     }
 
-    /// The close-time sheet for a failed auto-save; the window stays open.
-    private func showAutoSaveFailed(_ error: Error) {
+    /// The sheet for a failed auto-save (on close, or when a dismissed floating thumbnail couldn't be saved and
+    /// opened this editor instead); the window stays open.
+    func showSaveFailed(_ error: Error) {
         guard let window else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -585,33 +577,5 @@ private final class EditorWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, keyEquivalentHandler?(event) == true { return true }
         return super.performKeyEquivalent(with: event)
-    }
-}
-
-/// A failed auto-save: the folder it tried and why it failed.
-struct AutoSaveFailure: LocalizedError {
-    let folder: URL
-    let underlying: Error
-
-    var errorDescription: String? { underlying.localizedDescription }
-
-    /// The reason and, for an auto-save, the folder, for an alert's informative text.
-    static func explanation(of error: Error) -> String {
-        guard let failure = error as? AutoSaveFailure else { return error.localizedDescription }
-        var text = "\(failure.underlying.localizedDescription)\n\nFolder: \(failure.folder.path)"
-        if isNoPermission(failure.underlying) {
-            text += "\n\nAllow MarkShot in System Settings → Privacy & Security → Files and Folders."
-        }
-        return text
-    }
-
-    /// A write refused for lack of permission (e.g. a denied Desktop/Documents access prompt), also when
-    /// it is wrapped as an underlying error.
-    static func isNoPermission(_ error: Error) -> Bool {
-        let ns = error as NSError
-        if ns.domain == NSCocoaErrorDomain && ns.code == CocoaError.fileWriteNoPermission.rawValue { return true }
-        if ns.domain == NSPOSIXErrorDomain && (ns.code == Int(EPERM) || ns.code == Int(EACCES)) { return true }
-        if let under = ns.userInfo[NSUnderlyingErrorKey] as? Error { return isNoPermission(under) }
-        return false
     }
 }

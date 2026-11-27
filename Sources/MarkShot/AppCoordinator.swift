@@ -30,7 +30,15 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
                 // CaptureLoader deletes the file itself if it can't be loaded.
                 guard let capture = try await CaptureLoader.captureAndLoad(
                     mode, capturer: capturer, fallbackScale: fallbackScale) else { return }  // cancelled
-                openEditor(image: capture.image, scale: capture.scale, title: nil, captureURL: capture.url)
+                if SettingsKeys.showsFloatingThumbnail {
+                    // The thumbnail owns the temporary file until it is opened, saved or discarded.
+                    ThumbnailController.shared.show(image: capture.image, scale: capture.scale,
+                                                    captureURL: capture.url, capturedAt: Date(),
+                                                    screen: NSScreen.underMouse)
+                } else {
+                    openEditor(image: capture.image, scale: capture.scale, title: nil, captureURL: capture.url,
+                               createdAt: Date())
+                }
             } catch {
                 showError(error, otherwise: Self.captureFailedTitle)
             }
@@ -49,15 +57,20 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let loaded = try ImageLoader.load(url, fallbackScale: 1)
-            openEditor(image: loaded.image, scale: loaded.scale, title: url.lastPathComponent, captureURL: nil)
+            openEditor(image: loaded.image, scale: loaded.scale, title: url.lastPathComponent, captureURL: nil,
+                       createdAt: Date())
         } catch {
             showError(error, otherwise: Self.openFailedTitle)
         }
     }
 
-    private func openEditor(image: CGImage, scale: CGFloat, title: String?, captureURL: URL?) {
+    /// Opens and activates an editor. `captureURL` is a capture's temporary file, which the editor then owns
+    /// (nil for Open Image…); `createdAt` is the capture or open time, which names an auto-saved capture.
+    @discardableResult
+    func openEditor(image: CGImage, scale: CGFloat, title: String?, captureURL: URL?,
+                    createdAt: Date) -> EditorWindowController {
         let state = EditorState(document: MarkupDocument(image: image, scale: scale))
-        let editor = EditorWindowController(state: state, isCapture: captureURL != nil, createdAt: Date())
+        let editor = EditorWindowController(state: state, isCapture: captureURL != nil, createdAt: createdAt)
         editor.captureURL = captureURL
         editor.onClose = { [weak self] in self?.editorDidClose($0) }
         if let title { editor.window?.title = title }
@@ -67,6 +80,7 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
         NSApp.activate()
         editor.showWindow(nil)
         editor.window?.makeKeyAndOrderFront(nil)
+        return editor
     }
 
     private func editorDidClose(_ c: EditorWindowController) {

@@ -202,3 +202,21 @@ Use a Retina display, plus a 1× display where noted.
 131. Share with an open text edit: the typed text is in the shared image.
 132. Share a few times, quit and relaunch MarkShot: no `markshot-share-*` folders remain in the temp folder (`ls $TMPDIR`).
 133. First auto-save shows the macOS access prompt ("MarkShot would like to access files in your Desktop folder"). Choose Don't Allow: the failure sheet mentions Privacy & Security → Files and Folders and the window stays open. Allow MarkShot there in System Settings: the next close saves.
+
+## v0.8
+
+**Floating thumbnail (Task 2)**
+134. Setting on (default). Type in TextEdit, then capture a region with the shortcut: a thumbnail slides in at the bottom-right, and you can keep typing in TextEdit without clicking (focus is not stolen). MarkShot gets no Dock icon.
+135. Click the thumbnail: it goes away and the editor opens for that capture, in front and focused. Close it with auto-save on: the file name has the capture time, not the click time.
+136. Timer, auto-save off: capture and wait 5 seconds: the thumbnail goes away and no file is written; `ls $TMPDIR` shows no `markshot-*.png` left for it. Settings caption reads "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it."
+137. Timer, auto-save on: capture and wait: the thumbnail goes away and `Screenshot <capture time>.png` appears in the screenshot folder. Settings caption reads "If you ignore it, it’s saved to <folder>." and changes as soon as you flip the auto-save toggle.
+138. Hover: keep the mouse over the thumbnail for 10 seconds: it stays and an × shows at its top-left. Move away: it goes away 5 seconds later.
+139. Click the ×: it goes away at once, saved or discarded per the setting.
+140. Swipe right more than ~60 pt: it flicks away (saved or discarded per the setting). Swipe right a little and let go: it springs back and stays.
+141. Capture three times quickly: three thumbnails stack upward, newest at the bottom, 8 pt apart. Dismiss the middle one: the top one moves down. On a small screen, keep capturing until the stack is full: the oldest goes away (saved or discarded per the setting).
+142. Turn **Show floating thumbnail after a capture** off: each capture opens the editor straight away, exactly as in v0.7.
+143. Read-only folder (as in 125), auto-save on: capture and let the thumbnail time out: the editor opens for that capture with the sheet "Couldn’t save the screenshot" showing the reason and folder.
+144. Quit with two thumbnails showing, auto-save on: MarkShot quits and both are saved. With auto-save off: MarkShot quits and nothing is written; no `markshot-*.png` remain in `$TMPDIR`.
+145. Quit with a thumbnail showing and a read-only folder (auto-save on): MarkShot doesn't quit; the capture opens in the editor with the failure sheet.
+146. Second display: move the mouse to it and capture there: the thumbnail appears at the bottom-right of that display. Unplug that display while a thumbnail shows: it moves to the main screen.
+147. Over a full-screen app (e.g. Safari in full screen) and on another Space: capture: the thumbnail shows over it, and switching Spaces keeps it visible.

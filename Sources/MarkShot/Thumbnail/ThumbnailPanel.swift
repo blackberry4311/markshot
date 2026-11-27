@@ -1,0 +1,165 @@
+import AppKit
+import MarkShotCore
+
+/// The borderless window of one floating thumbnail. It never becomes key or main and doesn't activate MarkShot
+/// when clicked, so the app the user is typing in keeps focus; it shows on every Space and over full-screen apps.
+final class ThumbnailPanel: NSPanel {
+    init(view: ThumbnailView, size: CGSize) {
+        super.init(contentRect: NSRect(origin: .zero, size: size),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        hidesOnDeactivate = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        isMovable = false  // the controller moves it (slide-in, stacking, swipe)
+        contentView = view
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+/// The capture scaled to fit, with rounded corners; an × at the top-left while the mouse is over it.
+/// Reports gestures to its owner: a click (mouse up without moving past the slop), hover changes, a rightward
+/// swipe (`ThumbnailGesture.swipe`, its horizontal distance so far and on release) and a drag in any other
+/// direction (`onDragOut`, called once with the drag event that decided it).
+final class ThumbnailView: NSView {
+    var onClick: (() -> Void)?
+    var onClose: (() -> Void)?
+    var onHover: ((Bool) -> Void)?
+    /// The swipe's horizontal distance (points, rightward positive) while dragging.
+    var onSwipeMoved: ((CGFloat) -> Void)?
+    /// The swipe's horizontal distance when the mouse went up.
+    var onSwipeEnded: ((CGFloat) -> Void)?
+    /// A drag classified as `.dragOut`: the hook for starting a dragging session (`beginDraggingSession(with:
+    /// event:source:)` with this event). Nothing happens on mouse up after a drag-out.
+    var onDragOut: ((NSEvent) -> Void)?
+
+    private static let cornerRadius: CGFloat = 8
+
+    private let imageLayer = CALayer()
+    private let closeButton = ThumbnailCloseButton()
+    private var trackingArea: NSTrackingArea?
+    /// Mouse-down location in screen coordinates (the panel itself moves during a swipe).
+    private var dragStart: NSPoint?
+    private var gesture: ThumbnailGesture = .undecided
+
+    init(image: CGImage, size: CGSize) {
+        super.init(frame: NSRect(origin: .zero, size: size))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+
+        imageLayer.frame = bounds
+        imageLayer.contents = image
+        imageLayer.contentsGravity = .resize  // `size` already has the image's aspect
+        imageLayer.cornerRadius = Self.cornerRadius
+        imageLayer.cornerCurve = .continuous
+        imageLayer.masksToBounds = true
+        imageLayer.borderWidth = 1
+        imageLayer.borderColor = NSColor.white.withAlphaComponent(0.35).cgColor
+        imageLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        layer?.addSublayer(imageLayer)
+
+        closeButton.target = self
+        closeButton.action = #selector(closeClicked)
+        closeButton.isHidden = true
+        let side = ThumbnailCloseButton.side
+        closeButton.frame = NSRect(x: 4, y: size.height - side - 4, width: side, height: side)
+        closeButton.autoresizingMask = [.maxXMargin, .minYMargin]
+        addSubview(closeButton)
+
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        setAccessibilityLabel("Screenshot thumbnail")
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var isFlipped: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    // MARK: - Hover
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        // `.activeAlways`: MarkShot is normally not the active app while a thumbnail shows.
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        closeButton.isHidden = false
+        onHover?(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        closeButton.isHidden = true
+        onHover?(false)
+    }
+
+    @objc private func closeClicked() { onClose?() }
+
+    // MARK: - Click, swipe, drag-out
+
+    override func mouseDown(with event: NSEvent) {
+        dragStart = NSEvent.mouseLocation
+        gesture = .undecided
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = dragStart else { return }
+        let now = NSEvent.mouseLocation
+        let dx = now.x - start.x, dy = now.y - start.y
+        if gesture == .undecided {
+            gesture = ThumbnailGesture.classify(dx: dx, dy: dy)
+            if gesture == .dragOut { onDragOut?(event) }
+        }
+        if gesture == .swipe { onSwipeMoved?(dx) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer {
+            dragStart = nil
+            gesture = .undecided
+        }
+        guard let start = dragStart else { return }
+        switch gesture {
+        case .undecided: onClick?()
+        case .swipe: onSwipeEnded?(NSEvent.mouseLocation.x - start.x)
+        case .dragOut: break
+        }
+    }
+}
+
+/// The × shown on hover: a dark circle with a white cross. Takes the first click although its window is never
+/// key.
+private final class ThumbnailCloseButton: NSButton {
+    static let side: CGFloat = 20
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: Self.side, height: Self.side))
+        isBordered = false
+        imagePosition = .imageOnly
+        imageScaling = .scaleProportionallyUpOrDown
+        let config = NSImage.SymbolConfiguration(pointSize: Self.side - 2, weight: .semibold)
+            .applying(.init(paletteColors: [.white, NSColor.black.withAlphaComponent(0.65)]))
+        image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Close")?
+            .withSymbolConfiguration(config)
+        setAccessibilityLabel("Close thumbnail")
+        toolTip = "Close"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}

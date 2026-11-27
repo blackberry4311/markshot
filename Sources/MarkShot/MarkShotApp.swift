@@ -45,9 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Create the coordinator at launch so the global hotkey is registered before the menu is opened.
         _ = AppCoordinator.shared
         // With the icon hidden, a launch by hand would otherwise show nothing at all.
-        let showsIcon = UserDefaults.standard.object(forKey: SettingsKeys.showMenuBarIcon) as? Bool
-            ?? SettingsKeys.showMenuBarIconDefault
-        if !showsIcon && !launchedAsLoginItem { SettingsWindowController.shared.show() }
+        if !SettingsKeys.showsMenuBarIcon && !launchedAsLoginItem { SettingsWindowController.shared.show() }
     }
 
     /// Opening the app while it runs (Finder, Spotlight, Dock) with no window showing opens Settings: the way
@@ -61,11 +59,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Quit (menu bar extra or ⌘Q) skips the per-window close sheet, so ask once for all editors
     /// whose annotations or crop would be lost.
+    /// Floating thumbnails are resolved first, by the dismissal rule (saved with auto-save on, else discarded).
+    /// If one couldn't be saved, quitting is cancelled before the editors are considered: that capture opens in
+    /// an editor showing why.
     /// With auto-save on there is no prompt: every editor is auto-saved first (before `applicationWillTerminate`
     /// deletes the capture temp files). If any save fails, quitting is cancelled: the saved editors close, the
     /// failed ones stay open, and one alert says how many failed and why.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if UserDefaults.standard.bool(forKey: SettingsKeys.autoSaveOnClose) { return autoSaveBeforeQuit() }
+        guard ThumbnailController.shared.resolveAllForQuit() else { return .terminateCancel }
+        if SettingsKeys.autoSavesOnClose { return autoSaveBeforeQuit() }
         let unsaved = AppCoordinator.shared.editors.filter { $0.commitAndCheckUnsaved() }.count
         guard unsaved > 0 else { return .terminateNow }
         NSApp.activate()
@@ -107,8 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateCancel
     }
 
-    /// Windows are not closed on quit, so `windowWillClose` never runs: remove capture temp files here.
+    /// Windows are not closed on quit, so `windowWillClose` never runs: remove capture temp files here (and any
+    /// thumbnail's, though `applicationShouldTerminate` normally resolved them all).
     func applicationWillTerminate(_ notification: Notification) {
+        ThumbnailController.shared.discardAll()
         for editor in AppCoordinator.shared.editors { editor.deleteCaptureFile() }
     }
 }

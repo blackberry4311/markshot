@@ -11,14 +11,31 @@ enum SettingsKeys {
     /// Read by the editor's close gate and the quit handler.
     static let autoSaveOnClose = "autoSaveOnClose"
     static let autoSaveOnCloseDefault = false
+    /// Whether a capture shows a floating thumbnail instead of opening the editor at once (default true).
+    /// Read by the capture flow.
+    static let showFloatingThumbnail = "showFloatingThumbnail"
+    static let showFloatingThumbnailDefault = true
+
+    /// The current auto-save setting, or its default when never set. The one reader outside the Settings view.
+    static var autoSavesOnClose: Bool { bool(autoSaveOnClose, default: autoSaveOnCloseDefault) }
+    /// The current floating thumbnail setting, or its default when never set. The one reader outside Settings.
+    static var showsFloatingThumbnail: Bool { bool(showFloatingThumbnail, default: showFloatingThumbnailDefault) }
+    /// The current menu bar icon setting, or its default when never set.
+    static var showsMenuBarIcon: Bool { bool(showMenuBarIcon, default: showMenuBarIconDefault) }
+
+    private static func bool(_ key: String, default value: Bool) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? value
+    }
 }
 
 /// The Settings window's content: the three capture shortcuts, the macOS keys preset, launch at login, the
-/// menu bar icon and auto-save on close.
+/// menu bar icon, auto-save on close and the floating thumbnail.
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @AppStorage(SettingsKeys.showMenuBarIcon) private var showMenuBarIcon = SettingsKeys.showMenuBarIconDefault
     @AppStorage(SettingsKeys.autoSaveOnClose) private var autoSaveOnClose = SettingsKeys.autoSaveOnCloseDefault
+    @AppStorage(SettingsKeys.showFloatingThumbnail) private var showFloatingThumbnail =
+        SettingsKeys.showFloatingThumbnailDefault
     /// Display name of the macOS screenshot folder; re-read whenever the Settings window becomes key.
     @State private var screenshotFolderName = ""
     @State private var messages: [CaptureMode: String] = [:]
@@ -54,6 +71,12 @@ struct SettingsView: View {
                 }
                 Toggle("Save screenshots when closing the editor", isOn: $autoSaveOnClose)
                 note("Saved to \(screenshotFolderName) as “Screenshot <date> at <time>.png”.")
+                Toggle("Show floating thumbnail after a capture", isOn: $showFloatingThumbnail)
+                // The folder name is re-read when Settings becomes key; the auto-save toggle above updates
+                // this caption as soon as it changes, since both read the same stored value.
+                note(autoSaveOnClose
+                     ? "If you ignore it, it’s saved to \(screenshotFolderName)."
+                     : "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it.")
             }
         }
         .padding(20)
