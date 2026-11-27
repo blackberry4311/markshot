@@ -113,7 +113,6 @@ final class AppCoordinator: NSObject {
         add(menu("MarkShot", [.quit]), to: main)
 
         let file = menu("File", [.open, .close, .save])
-        file.items.first?.target = self  // Open Image… goes to the coordinator, not the focus
         add(file, to: main)
 
         let edit = menu("Edit", [.undo, .redo])
@@ -139,6 +138,7 @@ final class AppCoordinator: NSObject {
     private func menuItem(_ command: ShortcutCommand) -> NSMenuItem {
         let action = EditorWindowController.shortcutAction(for: command)
         let item = NSMenuItem(title: action.menuTitle, action: action.selector, keyEquivalent: "")
+        if command == .open { item.target = self }  // Open Image… goes to the coordinator, not the focus
         if let chord = Shortcuts.menuChord(for: command) {
             item.keyEquivalent = chord.key
             item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)

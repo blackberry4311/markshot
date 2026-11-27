@@ -21,7 +21,7 @@ public struct Shortcut: Equatable, Sendable {
 }
 
 /// The app's single shortcut table. The main menu takes its key equivalents from it and the editor window
-/// matches key presses against it; what each command does lives in the app (`EditorWindowController.shortcutActions`).
+/// matches key presses against it; what each command does lives in the app (`EditorWindowController.shortcutAction(for:)`).
 public enum Shortcuts {
     public static let all: [Shortcut] = [
         Shortcut(.quit, KeyChord(key: "q", modifiers: .command)),
