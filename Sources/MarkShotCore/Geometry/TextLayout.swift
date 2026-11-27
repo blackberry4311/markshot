@@ -24,7 +24,12 @@ public struct TextLayout {
 
     init(_ string: String, fontSize: CGFloat) {
         let font = Self.font(ofSize: fontSize)
-        let attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+        // Without a foreground-colour attribute CTLineDraw fills glyphs black; take the fill from the context
+        // so callers' `setFillColor` applies (the stroke pass already uses the context's stroke colour).
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+        ]
         let lineHeight = Self.lineHeight(of: font)
         let lines = string.components(separatedBy: "\n").map {
             CTLineCreateWithAttributedString(NSAttributedString(string: $0, attributes: attrs))

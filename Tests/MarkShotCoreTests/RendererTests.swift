@@ -109,4 +109,43 @@ import Testing
         let beyond = TestImage.pixel(img, x: 97, y: 50)
         #expect(beyond.g > 200)
     }
+
+    // MARK: - Text colour (fill must come from the context, not CoreText's default black)
+
+    @Test func textFillsInItsColour() {
+        var doc = MarkupDocument(image: white(), scale: 1)
+        doc.add(Annotation(kind: .text(origin: CGPoint(x: 10, y: 20), string: "WM"),
+                           style: AnnotationStyle(color: .blue, width: .medium, fontSize: 40)))
+        let px = TestImage.pixels(render(doc))
+        var blue = 0, dark = 0
+        for row in px { for p in row {
+            if p.b > 200 && p.r < 60 && p.g < 160 { blue += 1 }
+            if p.r < 40 && p.g < 40 && p.b < 40 { dark += 1 }
+        } }
+        #expect(blue > 20)
+        #expect(dark == 0)
+    }
+
+    @Test func stepNumberIsWhite() {
+        var doc = MarkupDocument(image: TestImage.solid(width: 100, height: 100, r: 0, g: 0, b: 0), scale: 2)
+        doc.add(Annotation(kind: .step(center: CGPoint(x: 50, y: 50), number: 8), style: style(.red)))
+        let px = TestImage.pixels(render(doc))
+        var white = 0
+        for y in 40..<60 { for x in 40..<60 where px[y][x].r > 230 && px[y][x].g > 230 && px[y][x].b > 230 {
+            white += 1
+        } }
+        #expect(white > 5)
+    }
+
+    @Test func calloutTextIsWhite() {
+        var doc = MarkupDocument(image: TestImage.solid(width: 100, height: 100, r: 0, g: 0, b: 0), scale: 1)
+        let box = CGRect(x: 5, y: 5, width: 90, height: 60)
+        doc.add(Annotation(kind: .callout(box: box, tail: CGPoint(x: 50, y: 95), string: "WWW"), style: style(.blue)))
+        let px = TestImage.pixels(render(doc))
+        var white = 0
+        for y in 10..<60 { for x in 10..<90 where px[y][x].r > 230 && px[y][x].g > 230 && px[y][x].b > 230 {
+            white += 1
+        } }
+        #expect(white > 5)
+    }
 }
