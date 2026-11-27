@@ -1,6 +1,6 @@
 /// A command reachable by a keyboard shortcut, in the main menu, the editor window, or both.
 public enum ShortcutCommand: String, CaseIterable, Sendable {
-    case quit, open, close, save
+    case settings, quit, open, close, save
     case undo, redo, cut, copy, copyOneX, paste, selectAll
     case zoomIn, zoomOut, zoomToFit
 }
@@ -24,6 +24,7 @@ public struct Shortcut: Equatable, Sendable {
 /// matches key presses against it; what each command does lives in the app (`EditorWindowController.shortcutAction(for:)`).
 public enum Shortcuts {
     public static let all: [Shortcut] = [
+        Shortcut(.settings, KeyChord(key: ",", modifiers: .command)),
         Shortcut(.quit, KeyChord(key: "q", modifiers: .command)),
         Shortcut(.open, KeyChord(key: "o", modifiers: .command)),
         Shortcut(.close, KeyChord(key: "w", modifiers: .command)),

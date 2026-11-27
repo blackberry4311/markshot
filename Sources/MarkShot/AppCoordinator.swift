@@ -4,7 +4,7 @@ import MarkShotCore
 
 /// Owns the capture flow, the open editors for the app's lifetime.
 @MainActor
-final class AppCoordinator: NSObject, OpenImageResponder {
+final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
     static let shared = AppCoordinator()
 
     private let capturer = ScreenCapturer()
@@ -62,11 +62,8 @@ final class AppCoordinator: NSObject, OpenImageResponder {
         editor.onClose = { [weak self] in self?.editorDidClose($0) }
         if let title { editor.window?.title = title }
 
-        if editors.isEmpty {
-            NSApp.setActivationPolicy(.regular)
-            NSApp.mainMenu = makeMainMenu()
-        }
         editors.append(editor)
+        updateActivationPolicy()
         NSApp.activate()
         editor.showWindow(nil)
         editor.window?.makeKeyAndOrderFront(nil)
@@ -74,7 +71,23 @@ final class AppCoordinator: NSObject, OpenImageResponder {
 
     private func editorDidClose(_ c: EditorWindowController) {
         editors.removeAll { $0 === c }
-        if editors.isEmpty { NSApp.setActivationPolicy(.accessory) }
+        updateActivationPolicy()
+    }
+
+    /// Settings… (⌘,) in the main menu; the item targets the coordinator explicitly (see `menuItem`).
+    @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.show() }
+
+    // MARK: - Activation policy
+
+    /// The one place that decides the activation policy: `.regular` (Dock icon, main menu, can take focus)
+    /// while any editor or the Settings window is open, `.accessory` (menu bar only) otherwise. Call it after
+    /// an editor or Settings opens or closes.
+    func updateActivationPolicy() {
+        let wanted: NSApplication.ActivationPolicy =
+            editors.isEmpty && !SettingsWindowController.shared.isOpen ? .accessory : .regular
+        guard NSApp.activationPolicy() != wanted else { return }
+        NSApp.setActivationPolicy(wanted)
+        if wanted == .regular { NSApp.mainMenu = makeMainMenu() }
     }
 
     private static let openFailedTitle = "Couldn’t open the image"
@@ -102,7 +115,7 @@ final class AppCoordinator: NSObject, OpenImageResponder {
         alert.runModal()
     }
 
-    // MARK: - Main menu (shown only while the app is .regular)
+    // MARK: - Main menu (shown only while the app is .regular: an editor or Settings is open)
 
     /// Minimal main menu; every item is nil-targeted, so it goes to whatever has keyboard focus (a text field
     /// such as the Save panel's name field handles Cut / Copy / Paste / Select All itself; on the canvas, Copy
@@ -115,7 +128,10 @@ final class AppCoordinator: NSObject, OpenImageResponder {
     private func makeMainMenu() -> NSMenu {
         let main = NSMenu()
 
-        add(menu("MarkShot", [.quit]), to: main)
+        let app = menu("MarkShot", [.settings])
+        app.addItem(.separator())
+        app.addItem(menuItem(.quit))
+        add(app, to: main)
 
         let file = menu("File", [.open, .close, .save])
         add(file, to: main)
@@ -147,8 +163,8 @@ final class AppCoordinator: NSObject, OpenImageResponder {
             item.keyEquivalent = chord.key
             item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)
         }
-        // Open Image… is the one item no editor handles, so it is not left to the responder chain.
-        if command == .open { item.target = self }
+        // Open Image… and Settings… are handled by no window, so they are not left to the responder chain.
+        if command == .open || command == .settings { item.target = self }
         return item
     }
 

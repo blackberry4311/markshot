@@ -162,3 +162,20 @@ Use a Retina display, plus a 1× display where noted.
 ## Capture sound
 
 104. Each capture (region, window, full screen, and Ctrl-Shift-4) plays the macOS shutter sound when the picture is taken. Pressing Esc to cancel plays no sound. With "Play user interface sound effects" turned off in System Settings > Sound, no sound plays.
+
+## v0.6
+
+**Settings, shortcuts, launch at login, menu bar icon (Task 4)**
+105. Fresh install (no MarkShot settings saved: `defaults delete black.markshot.Markshot` first): ⌃⇧4 still starts a region capture, exactly as in v0.5. Settings shows Capture Region ⌃⇧4 and "Record Shortcut" for Window and Full Screen; the menu bar icon is shown.
+106. Recording: click the Capture Window field: it shows "Type shortcut…". Press ⌃⌥W: the field shows ⌃⌥W and the shortcut starts a window capture. Click it again and press Esc: recording stops and ⌃⌥W is kept. Click it and press ⌫: the field shows "Record Shortcut" and ⌃⌥W does nothing. The × button clears a shortcut the same way. Clicking another field, closing the window, or switching to another app while recording also stops recording, and the shortcuts work again afterwards.
+107. Refused shortcuts: while recording, press ⇧W: "Use at least one of ⌘, ⌃ or ⌥." shows and recording continues. Press ⌃⇧4 in the Window field while Region has it: "Already used by Capture Region." shows. ⌘-chords (e.g. ⌥⌘W, even ⌘W and ⌘Q) are recorded rather than closing the window or quitting.
+108. Click **Use macOS Screenshot Keys (⇧⌘4, ⇧⌘3)** with the macOS screenshot shortcuts still on: Region shows ⇧⌘4 and Full Screen ⇧⌘3, each with a warning naming the macOS shortcut and an **Open Keyboard Settings…** button, which opens System Settings → Keyboard. A Window shortcut that was ⇧⌘4 or ⇧⌘3 is cleared.
+109. In System Settings → Keyboard → Keyboard Shortcuts → Screenshots, untick "Save picture of selected area as a file" and "Save picture of screen as a file", then click back into the MarkShot Settings window: both warnings disappear. ⇧⌘4 now starts a MarkShot region capture and ⇧⌘3 a full-screen one (not the macOS screenshot). Turn the macOS ones back on and re-focus the window: the warnings return.
+110. With Region at ⌃⇧4, click its field and press ⌃⇧4 (e.g. to record it for another action): no capture starts while recording.
+111. A shortcut another app already holds (register it in another app first): the field shows it with "Couldn’t register this shortcut. Another app may be using it."
+112. Turn **Launch at login** on: System Settings → General → Login Items lists MarkShot (if macOS asks for approval, the note "Allow MarkShot in System Settings → General → Login Items." and **Open Login Items…** show, and the button opens that pane). Log out and in: MarkShot starts and its shortcuts work. Turn it off: it is gone from Login Items and doesn't start at the next login. If turning it on or off fails, an alert "Couldn’t change Launch at login" shows the error and the switch shows the real state.
+113. Turn **Show icon in menu bar** off: the icon disappears and the note "To open Settings again, open MarkShot from Applications or Spotlight." shows. Close Settings, then open MarkShot again from Applications (it is still running): Settings opens. Turn the icon back on there: it reappears.
+114. With the icon hidden, quit MarkShot (⌘Q in Settings) and launch it by hand: Settings opens. With the icon hidden and Launch at login on, log out and in: MarkShot starts with no window, and its shortcuts work.
+115. Settings… ⌘, from the menu bar menu opens Settings; with an editor focused, MarkShot ▸ Settings… (listed above Quit MarkShot) and ⌘, open it too. Only one Settings window ever exists; it is centred the first time, titled "MarkShot Settings", and can't be resized.
+116. Activation: with an editor open, open Settings then close it: MarkShot keeps its Dock icon and menu bar while the editor is open. With Settings open, close the last editor: Settings stays usable (focusable, ⌘W closes it). With neither open, the Dock icon goes away.
+117. Change shortcuts, the icon setting and Launch at login, quit and relaunch: all are kept.

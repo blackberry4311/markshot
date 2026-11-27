@@ -270,12 +270,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// - `textEditing`: while a text edit is open, runs instead of `editor` and without committing; the same
     ///   as the main menu's Cut / Paste / Select All would do. ⌘Z / ⇧⌘Z undo and redo typing only; with
     ///   nothing left they do nothing (never the document). ⌘C has none: it commits the edit and copies the image.
-    /// A command with neither (Quit, Open) is left to the main menu.
+    /// A command with neither (Settings, Quit, Open) is left to the main menu.
     /// Undo / Redo name `CanvasNSView` only to spell the `undo:` / `redo:` selectors. Every item is
     /// nil-targeted, so whichever responder has focus (canvas, a text field) handles it; Open Image… has no
     /// handler in the window and goes on to the main menu, whose item targets `OpenImageResponder` explicitly.
     static func shortcutAction(for command: ShortcutCommand) -> ShortcutAction {
         switch command {
+        case .settings:
+            ShortcutAction("Settings…", #selector(SettingsResponder.showSettings(_:)))
         case .quit:
             ShortcutAction("Quit MarkShot", #selector(NSApplication.terminate(_:)))
         case .open:
@@ -468,6 +470,11 @@ struct ShortcutAction {
 /// chain to the app delegate, which implements it; the editor never names the app layer.
 @MainActor @objc protocol OpenImageResponder {
     func openImage(_ sender: Any?)
+}
+
+/// The app-level Settings… action; like Open Image…, its main-menu item targets the coordinator explicitly.
+@MainActor @objc protocol SettingsResponder {
+    func showSettings(_ sender: Any?)
 }
 
 private extension KeyModifiers {

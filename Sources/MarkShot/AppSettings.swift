@@ -49,6 +49,12 @@ final class AppSettings: ObservableObject {
         return SystemScreenshotShortcuts.conflict(for: binding, in: systemShortcuts)
     }
 
+    /// Registers the current shortcuts again, e.g. after one was freed in System Settings.
+    func reapply() {
+        controller.apply(hotkeys)
+        failed = controller.failed
+    }
+
     /// Call while a shortcut recorder is listening, so the current shortcuts don't fire.
     func beginRecording() { controller.suspend() }
 

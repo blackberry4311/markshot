@@ -35,12 +35,23 @@ Click the camera icon in the menu bar:
 
 | Menu item | Shortcut |
 |---|---|
-| Capture Region | **Ctrl-Shift-4** (global) |
-| Capture Window | — |
-| Capture Full Screen | — |
+| Capture Region | **⌃⇧4** (global; configurable in Settings) |
+| Capture Window | none by default (configurable in Settings) |
+| Capture Full Screen | none by default (configurable in Settings) |
 | Open Image… | ⌘O |
+| Settings… | ⌘, |
+| Quit | |
 
 Each capture opens an editor window.
+
+### Settings
+
+Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu while an editor is open.
+
+- **Capture shortcuts.** Region, Window and Full Screen each have a shortcut field. Click it and type the new shortcut. **Esc** cancels; **⌫** clears it (so does the × button). A shortcut needs at least one of ⌘, ⌃ or ⌥, and two actions can't share one. While you record, MarkShot's own shortcuts are paused, so pressing the current one doesn't start a capture. If another app already holds a shortcut, a warning says so.
+- **Use macOS Screenshot Keys (⇧⌘4, ⇧⌘3)** sets Region to ⇧⌘4 and Full Screen to ⇧⌘3. macOS keeps these for itself until you turn its own shortcuts off: open System Settings → Keyboard → Keyboard Shortcuts → Screenshots and untick "Save picture of selected area as a file" (⇧⌘4) and "Save picture of screen as a file" (⇧⌘3). Until then a warning under the shortcut names the macOS shortcut, with an **Open Keyboard Settings…** button. The warning goes away when you come back to the Settings window. MarkShot never changes system settings itself.
+- **Launch at login** starts MarkShot when you log in. If macOS asks you to allow it, the window says so and **Open Login Items…** takes you to System Settings → General → Login Items.
+- **Show icon in menu bar** hides or shows the camera icon. With the icon hidden, open MarkShot again from Applications or Spotlight to get Settings back (this also works while it is running). The shortcuts keep working without the icon.
 
 ### Editor tools
 
@@ -90,10 +101,10 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | Path | What's there |
 |---|---|
 | `Sources/MarkShotCore/` | Pure logic with no UI: annotation model, geometry, renderer, export, capture wrapper, tools, shortcut table, unsaved-work rule. All of it is unit-tested. |
-| `Sources/MarkShot/` | The app: menu bar, global hotkey, permission check, and the editor (canvas, toolbar, inline text editor). |
+| `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.5). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.6). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
@@ -102,13 +113,6 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 
 ## TODO
 
-- [ ] **Take over the standard macOS screenshot shortcuts.** Let MarkShot answer **⇧⌘4** (region), **⇧⌘3** (full screen) and **⇧⌘5**, instead of Ctrl-Shift-4.
-  - macOS owns these shortcuts, so the user must first turn them off in System Settings → Keyboard → Keyboard Shortcuts → Screenshots. MarkShot can then register them with `RegisterEventHotKey`.
-  - Detect whether the system shortcuts are still enabled. If they are, tell the user how to turn them off rather than failing silently. (Registration of a key combination the system holds may "succeed" but never fire.)
-  - Keep Ctrl-Shift-4 as a fallback, or make it configurable (next item).
-- [ ] **Configurable global hotkeys** in a small Settings window, for region, window and full-screen capture.
-- [ ] **Hotkeys for window and full-screen capture**. Today only region capture has one.
-- [ ] **Launch at login** (`SMAppService.mainApp`).
 - [ ] **Full-screen capture on every display**, not just the main one.
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.

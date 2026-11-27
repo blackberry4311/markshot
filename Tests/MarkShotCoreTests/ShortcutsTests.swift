@@ -53,4 +53,9 @@ import Testing
         #expect(Shortcuts.command(matching: "s", modifiers: [.command, .control]) == nil)
         #expect(Shortcuts.command(matching: nil, modifiers: .command) == nil)
     }
+
+    @Test func settingsIsCommandComma() {
+        #expect(Shortcuts.menuChord(for: .settings) == KeyChord(key: ",", modifiers: .command))
+        #expect(Shortcuts.command(matching: ",", modifiers: .command) == .settings)
+    }
 }
