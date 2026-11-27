@@ -199,10 +199,23 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     @discardableResult
     func copyImage(_ scale: ExportScale) -> Bool {
         canvas.commitTextEdit()
-        guard Exporter.copy(state.document, scale: scale) else { return false }
+        guard Exporter.copy(state.document, scale: scale) else {
+            showCopyFailed()
+            return false
+        }
         state.markExported()
         copiedPill.flash()
         return true
+    }
+
+    /// Tells the user the clipboard write failed. The window stays open, also on the Copy & Close path.
+    private func showCopyFailed() {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Couldn’t copy the image"
+        alert.informativeText = "The image couldn’t be put on the clipboard. Try again."
+        alert.beginSheetModal(for: window)
     }
 
     /// Saves a full-resolution PNG through a save sheet (default name, ~/Desktop). Only a save that wrote the

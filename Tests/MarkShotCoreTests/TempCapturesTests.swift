@@ -83,4 +83,33 @@ private final class RecordingRunner: ProcessRunning, @unchecked Sendable {
         #expect(fm.fileExists(atPath: target.path))
         #expect((try? fm.destinationOfSymbolicLink(atPath: link.path)) == target.path)
     }
+
+    /// v0.5: a real file on disk is recognised, not just a path that doesn't exist.
+    @Test func isCaptureWithRealFile() throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("markshot-x.png")
+        try Data([1]).write(to: file)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(TempCaptures.isCapture(file, in: dir))
+        #expect(!TempCaptures.isCapture(dir.appendingPathComponent("other.png"), in: dir))
+    }
+
+    /// v0.5: the temp directory is often reached through a symlink (/var vs /private/var). A real file
+    /// reached through the link counts when the directory is given resolved, and the reverse.
+    @Test func isCaptureThroughSymlinkedDirectory() throws {
+        let fm = FileManager.default
+        let dir = try makeTempDir(); defer { try? fm.removeItem(at: dir) }
+        let resolved = dir.resolvingSymlinksInPath()
+        let linkParent = try makeTempDir(); defer { try? fm.removeItem(at: linkParent) }
+        let link = linkParent.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: resolved)
+
+        let real = resolved.appendingPathComponent("markshot-x.png")
+        try Data([1]).write(to: real)
+        let viaLink = link.appendingPathComponent("markshot-x.png")
+        #expect(fm.fileExists(atPath: viaLink.path))
+
+        #expect(TempCaptures.isCapture(viaLink, in: resolved))
+        #expect(TempCaptures.isCapture(real, in: link))
+    }
 }

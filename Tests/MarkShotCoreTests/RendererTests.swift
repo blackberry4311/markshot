@@ -4,6 +4,17 @@ import Testing
 @testable import MarkShotCore
 
 @Suite struct RendererTests {
+    @Test func shadowedKinds() {
+        let r = CGRect(x: 0, y: 0, width: 10, height: 10), p = CGPoint.zero
+        let kinds: [(AnnotationKind, Bool)] = [
+            (.arrow(start: p, end: p), true), (.line(start: p, end: p), true), (.rect(r), true),
+            (.ellipse(r), true), (.highlight(r), false), (.pixelate(r), false),
+            (.text(origin: p, string: "a"), true), (.callout(box: r, tail: p, string: "a"), true),
+            (.step(center: p, number: 1), true),
+        ]
+        for (kind, expected) in kinds { #expect(AnnotationRenderer.isShadowed(kind) == expected) }
+    }
+
     private func white() -> CGImage { TestImage.solid(width: 100, height: 100, r: 255, g: 255, b: 255) }
 
     private func render(_ doc: MarkupDocument, excluding: Set<UUID> = []) -> CGImage {

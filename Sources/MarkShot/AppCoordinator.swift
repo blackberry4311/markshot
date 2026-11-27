@@ -29,16 +29,11 @@ final class AppCoordinator: NSObject, OpenImageResponder {
         Task {
             defer { isCapturing = false }
             do {
-                guard let url = try await capturer.capture(mode) else { return }  // cancelled
                 let fallbackScale = NSScreen.main?.backingScaleFactor ?? 2
-                do {
-                    try openEditor(url: url, fallbackScale: fallbackScale, captureURL: url)
-                } catch {
-                    // No editor owns the file, so nothing else would delete it before the next launch.
-                    // Only a capture's own temp file is deleted, never anything else.
-                    if TempCaptures.isCapture(url) { try? FileManager.default.removeItem(at: url) }
-                    throw error
-                }
+                // CaptureLoader deletes the file itself if it can't be loaded.
+                guard let capture = try await CaptureLoader.captureAndLoad(
+                    mode, capturer: capturer, fallbackScale: fallbackScale) else { return }  // cancelled
+                openEditor(image: capture.image, scale: capture.scale, title: nil, captureURL: capture.url)
             } catch {
                 showError(error, otherwise: Self.captureFailedTitle)
             }
@@ -56,19 +51,19 @@ final class AppCoordinator: NSObject, OpenImageResponder {
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try openEditor(url: url, fallbackScale: 1, captureURL: nil)
+            let loaded = try ImageLoader.load(url, fallbackScale: 1)
+            openEditor(image: loaded.image, scale: loaded.scale, title: url.lastPathComponent, captureURL: nil)
         } catch {
             showError(error, otherwise: Self.openFailedTitle)
         }
     }
 
-    private func openEditor(url: URL, fallbackScale: CGFloat, captureURL: URL?) throws {
-        let loaded = try ImageLoader.load(url, fallbackScale: fallbackScale)
-        let state = EditorState(document: MarkupDocument(image: loaded.image, scale: loaded.scale))
+    private func openEditor(image: CGImage, scale: CGFloat, title: String?, captureURL: URL?) {
+        let state = EditorState(document: MarkupDocument(image: image, scale: scale))
         let editor = EditorWindowController(state: state)
         editor.captureURL = captureURL
         editor.onClose = { [weak self] in self?.editorDidClose($0) }
-        if captureURL == nil { editor.window?.title = url.lastPathComponent }
+        if let title { editor.window?.title = title }
 
         if editors.isEmpty {
             NSApp.setActivationPolicy(.regular)

@@ -53,16 +53,7 @@ public enum AnnotationRenderer {
                              in ctx: CGContext) {
         let color = a.style.color.cgColor
         let lineWidth = a.style.width.points * scale
-        switch a.kind {
-        case .pixelate:
-            return  // applied to the base image; no stroke
-        case .highlight(let r):
-            ctx.saveGState()
-            ctx.setBlendMode(.multiply)
-            ctx.setFillColor(color.copy(alpha: 0.35)!)
-            ctx.fill(r.standardized)
-            ctx.restoreGState()
-        default:
+        if isShadowed(a.kind) {
             ctx.saveGState()
             if clipLayer { ctx.clip(to: layerClip(a, lineWidth: lineWidth, scale: scale, in: ctx)) }
             let shadow = shadowGeometry(scale: scale, backingScale: backingScale, in: ctx)
@@ -71,6 +62,23 @@ public enum AnnotationRenderer {
             drawShape(a.kind, style: a.style, color: color, lineWidth: lineWidth, scale: scale, in: ctx)
             ctx.endTransparencyLayer()
             ctx.restoreGState()
+        } else if case .highlight(let r) = a.kind {
+            ctx.saveGState()
+            ctx.setBlendMode(.multiply)
+            ctx.setFillColor(color.copy(alpha: 0.35)!)
+            ctx.fill(r.standardized)
+            ctx.restoreGState()
+        }
+        // .pixelate is applied to the base image; it has no stroke.
+    }
+
+    /// Whether a kind is drawn with a drop shadow. Highlight (a multiply fill) and pixelate (applied to the
+    /// base image) are not. `draw` and `layerClip` both use this, so the shapes that are measured are exactly
+    /// the shapes that are shadowed.
+    static func isShadowed(_ kind: AnnotationKind) -> Bool {
+        switch kind {
+        case .highlight, .pixelate: return false
+        case .arrow, .line, .rect, .ellipse, .text, .callout, .step: return true
         }
     }
 
@@ -101,11 +109,15 @@ public enum AnnotationRenderer {
         let linearScale = max(sqrt(abs(t.a * t.d - t.b * t.c)), 1e-6)
         let shadowOffset = shadowOffsetPoints * scale, shadowBlur = shadowBlurPoints * scale  // image space, as in shadowGeometry
         let outset = shadowOffset + 2 * shadowBlur + 2 / linearScale
-        return inkBounds(a, lineWidth: lineWidth, scale: scale).insetBy(dx: -outset, dy: -outset)
+        // Only shadowed kinds are measured; anything else has no layer to clip.
+        guard isShadowed(a.kind), let ink = inkBounds(a, lineWidth: lineWidth, scale: scale) else {
+            return .infinite
+        }
+        return ink.insetBy(dx: -outset, dy: -outset)
     }
 
     /// Image-space bounds of a shape's ink, generous where glyphs can overhang their typographic box.
-    private static func inkBounds(_ a: Annotation, lineWidth: CGFloat, scale: CGFloat) -> CGRect {
+    private static func inkBounds(_ a: Annotation, lineWidth: CGFloat, scale: CGFloat) -> CGRect? {
         func box(_ points: [CGPoint]) -> CGRect {
             let xs = points.map(\.x), ys = points.map(\.y)
             return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
@@ -144,7 +156,7 @@ public enum AnnotationRenderer {
                                fontSize: d * 0.55, halo: 0)
             return circle.union(text)
         case .highlight, .pixelate:
-            preconditionFailure("highlight and pixelate are never shadowed, so never measured")
+            return nil  // not shadowed (see `isShadowed`)
         }
     }
 

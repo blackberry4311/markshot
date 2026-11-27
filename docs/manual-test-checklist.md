@@ -153,3 +153,8 @@ Use a Retina display, plus a 1× display where noted.
 100. With an editor open, minimise it with the window's yellow button so MarkShot stays the active app (its menu bar still shows) but no editor window is key: File ▸ Open Image… is enabled and opens the panel, and so does ⌘O.
 101. With Caps Lock on, ⌘O, ⌘Z and ⌘C still work with the canvas focused, and the File, Edit and View menus still show the same shortcuts as item 91.
 102. Add a text annotation and type Japanese with an input method (e.g. Japanese – Romaji, type "nihongo" before confirming): the marked (uncommitted) text shows a single underline, not a doubled or thicker one, and the white halo still surrounds the glyphs. Confirm with Return: the underline goes away and the text keeps its halo.
+
+## v0.5
+
+**Last minors (Task 1)**
+103. Code-review-only: a clipboard failure can't be forced by hand. In `EditorWindowController.copyImage`, a failed `Exporter.copy` shows a sheet "Couldn’t copy the image" ("Try again.") and returns false, so Copy & Close in the close prompt leaves the window open with that sheet showing.
