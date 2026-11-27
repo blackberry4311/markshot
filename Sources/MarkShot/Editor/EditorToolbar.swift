@@ -41,10 +41,12 @@ struct EditorToolbar: View {
             } primaryAction: {
                 perform { onCopy?(.full) }
             }
+            .labelStyle(.iconOnly)
             .fixedSize()
             .disabled(onCopy == nil)
             .help("Copy to clipboard (⌘C); the menu has Copy 1× (⌥⌘C)")
             Button { perform { onSave?() } } label: { Label("Save", systemImage: "square.and.arrow.down") }
+                .labelStyle(.iconOnly)
                 .disabled(onSave == nil)
                 .help("Save as PNG (⌘S)")
             ShareButton(isEnabled: onShare != nil) { view in perform { onShare?(view, view.bounds) } }
@@ -75,9 +77,10 @@ private struct ShareButton: View {
         Button { if let view = anchor.view { action(view) } } label: {
             Label("Share", systemImage: "square.and.arrow.up")
         }
+        .labelStyle(.iconOnly)
         .background(AnchorView(box: anchor))
         .disabled(!isEnabled)
-        .help("Share")
+        .help("Share (AirDrop, Messages, Mail…)")
     }
 }
 

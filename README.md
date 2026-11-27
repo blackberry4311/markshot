@@ -130,3 +130,14 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Full-screen capture on every display**, not just the main one.
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
+- [ ] **Floating thumbnail after a capture**, like macOS: a small preview in the corner you can drag into another app, or click to annotate. Today every capture opens the editor straight away.
+- [ ] **Own save folder option.** Auto-save follows the macOS screenshot folder (set in ⇧⌘5 → Options); add a "Choose…" override in Settings for people who want MarkShot files kept apart.
+- [ ] **Exact capture time in file names.** Auto-saved and shared files use the time the editor opened, which can be a second after the shot.
+- [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–133 for v0.6–v0.7 have not been checked by hand yet).
+
+### Done
+- [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
+- [x] Configurable global shortcuts for region, window and full-screen capture, in a Settings window (v0.6).
+- [x] Launch at login, and show/hide the menu bar icon (v0.6).
+- [x] Auto-save on close to the macOS screenshot folder, and a Share button (v0.7).
