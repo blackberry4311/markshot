@@ -105,6 +105,12 @@ final class CanvasNSView: NSView {
         return (doc, excluding)
     }
 
+    /// The backing scale feeds the shadow and the interpolation choice; redraw when the window changes screens.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         NSColor.underPageBackgroundColor.setFill()
         dirtyRect.fill()
@@ -118,10 +124,10 @@ final class CanvasNSView: NSView {
             ctx.translateBy(x: t.offset.x, y: t.offset.y)
             ctx.scaleBy(x: t.zoom, y: t.zoom)
             ctx.clip(to: state.visibleImageRect)
-            // Show pixels crisply when magnified; smooth when reduced.
-            let devicePerPixel = abs(ctx.userSpaceToDeviceSpaceTransform.a)
-            ctx.interpolationQuality = devicePerPixel >= 1 ? .none : .high
-            AnnotationRenderer.draw(doc, in: ctx, excluding: excluding)
+            // Crisp when each image pixel covers whole device pixels; smooth at any other zoom.
+            let backingScale = window?.backingScaleFactor ?? 1
+            ctx.interpolationQuality = CanvasInterpolation.quality(zoom: t.zoom, backingScale: backingScale)
+            AnnotationRenderer.draw(doc, in: ctx, excluding: excluding, backingScale: backingScale)
             ctx.restoreGState()
 
             if state.tool == .crop {

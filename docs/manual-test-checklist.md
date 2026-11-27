@@ -100,3 +100,10 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 73. Apply a crop, choose the crop tool, then ⌘Z: the outline shows the previous crop (or none). ⇧⌘Z: the outline follows again. Drag a new pending crop, then ⌘Z: the outline resets to the document's crop after that undo (which also undoes the last document change).
 74. With a crop applied, select an annotation that extends past the crop: its dashed outline and handles stop at the crop's edge, and clicking where a hidden handle would be does not resize it.
 75. With a crop applied, edit a text or callout that extends past the crop (double-click it, or type past the edge): the typed text is cut off at the crop's edge. While typing, use View ▸ Zoom In / Zoom Out from the menu, or resize the window: the text field and its clipping follow. (⌘+ / ⌘− commit the text first, then zoom.) Clicking outside the text field still commits the edit.
+
+## v0.3
+
+**Rendering fidelity (Task 1)**
+76. On a Retina display, draw a rect, an arrow and some text, then compare the canvas at 100% with a 1× copy (⌥⌘C) pasted into Preview (File ▸ New from Clipboard) at the same size: the shadows have the same offset (about 1 pt down) and softness. Repeat on a non-Retina display if one is available, and after dragging the window between displays: the on-screen shadow stays the same.
+77. Capture a small area (so the editor opens at actual size, 100%) containing sharp UI text: the image looks crisp, with sharp pixel edges. Press ⌘+ once (125%): the image looks smooth, not blocky. Press ⌘− twice (80%): still smooth. Press ⌘+ once (100% again): crisp. (Zoom steps are ×1.25, so 200% is not reachable from the menu; nearest-neighbour is used only at whole device-pixel ratios.)
+78. Pixelate a region of small UI text (e.g. a menu or a paragraph of 11–13 pt text): the text is unreadable, and the blocks are visibly larger than in v0.2 (14 pt). The exported PNG shows the same blocks.

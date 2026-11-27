@@ -106,9 +106,9 @@ import Testing
         #expect(mismatch == 0)
     }
 
-    @Test func blockSizeRule() {
-        #expect(Pixelator.blockSize(scale: 1) == 8)
-        #expect(Pixelator.blockSize(scale: 2) == 16)
+    @Test func blockSizeIs14pt() {
+        #expect(Pixelator.blockSize(scale: 1) == 14)
+        #expect(Pixelator.blockSize(scale: 2) == 28)
         #expect(Pixelator.blockSize(scale: 0.25) == 4)
     }
 
@@ -180,5 +180,92 @@ import Testing
             white += 1
         } }
         #expect(white > 5)
+    }
+
+    // MARK: - Transparency-layer clipping (must not change a single pixel)
+
+    /// Six mixed shapes whose ink and shadow reach past their nominal bounds: a thick diagonal arrow (the head
+    /// sticks out past the segment's box), an ellipse, a callout whose tail points outside the box, text with
+    /// its halo, a rect and a step. Rendered on a checker so any clipped shadow or edge pixel shows.
+    private func mixedDocument(scale: CGFloat) -> MarkupDocument {
+        let size = Int(200 * scale)
+        var doc = MarkupDocument(image: TestImage.checker(width: size, height: size, cell: 5), scale: scale)
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * scale, y: y * scale) }
+        func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+            CGRect(x: x * scale, y: y * scale, width: w * scale, height: h * scale)
+        }
+        doc.add(Annotation(kind: .arrow(start: p(20, 30), end: p(70, 20)), style: style(.red, .thick)))
+        doc.add(Annotation(kind: .ellipse(r(110, 15, 60, 35)), style: style(.green, .thick)))
+        doc.add(Annotation(kind: .callout(box: r(20, 70, 70, 30), tail: p(100, 125), string: "Wg"),
+                           style: style(.blue, .medium)))
+        doc.add(Annotation(kind: .text(origin: p(120, 75), string: "Ågj\nWy"),
+                           style: AnnotationStyle(color: .orange, width: .thin, fontSize: 24)))
+        doc.add(Annotation(kind: .rect(r(30, 140, 50, 40)), style: style(.black, .thick)))
+        doc.add(Annotation(kind: .step(center: p(150, 160), number: 7), style: style(.yellow)))
+        return doc
+    }
+
+    @Test(arguments: [CGFloat(1), 2])
+    func clippedLayersMatchUnclipped(scale: CGFloat) {
+        let doc = mixedDocument(scale: scale)
+        func draw(clip: Bool) -> [[TestImage.RGBA]] {
+            let ctx = AnnotationRenderer.makeContext(size: doc.imageSize)
+            AnnotationRenderer.draw(doc, in: ctx, backingScale: 1, clipLayers: clip)
+            return TestImage.pixels(ctx.makeImage()!)
+        }
+        let clipped = draw(clip: true), reference = draw(clip: false)
+        var mismatch = 0
+        for y in clipped.indices { for x in clipped[y].indices where clipped[y][x] != reference[y][x] { mismatch += 1 } }
+        #expect(mismatch == 0)
+    }
+
+    // MARK: - Shadow on a Retina backing
+
+    /// Index of the darkest row in column `x` between `from` and `to` (inclusive).
+    private func darkestRow(_ px: [[TestImage.RGBA]], x: Int, from: Int, to: Int) -> Int {
+        var best = from
+        for y in from...to where px[y][x].r < px[best][x].r { best = y }
+        return best
+    }
+
+    @Test func shadowSameAtBackingScale2() {
+        var doc = MarkupDocument(image: white(), scale: 1)
+        let rect = CGRect(x: 20, y: 20, width: 60, height: 40)
+        doc.add(Annotation(kind: .rect(rect), style: style(.black, .thick)))
+
+        let one = AnnotationRenderer.makeContext(size: doc.imageSize)
+        AnnotationRenderer.draw(doc, in: one)
+        let onePx = TestImage.pixels(one.makeImage()!)
+
+        // A 2x backing: twice the pixels, y-down, scaled by 2, like a Retina window.
+        let two = AnnotationRenderer.makeContext(size: CGSize(width: 200, height: 200))
+        two.scaleBy(x: 2, y: 2)
+        AnnotationRenderer.draw(doc, in: two, backingScale: 2)
+        let down = AnnotationRenderer.makeContext(size: doc.imageSize)
+        down.interpolationQuality = .high
+        down.translateBy(x: 0, y: 100)
+        down.scaleBy(x: 1, y: -1)
+        down.draw(two.makeImage()!, in: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let twoPx = TestImage.pixels(down.makeImage()!)
+
+        // Rows from the stroke's outer edge (y = 64) down hold only shadow.
+        let from = Int(rect.maxY) + 4, to = Int(rect.maxY) + 12
+        let a = darkestRow(onePx, x: 50, from: from, to: to)
+        let b = darkestRow(twoPx, x: 50, from: from, to: to)
+        #expect(onePx[a][50].r < 250)  // there is a shadow to compare
+        #expect(abs(a - b) <= 1)
+    }
+
+    /// The shadow is set in the backing's base space, which already includes the backing scale, so it is
+    /// factored out: 1 pt down and 3 pt blur per image point at zoom 1, whatever the backing.
+    @Test func shadowGeometryFactorsOutBackingScale() {
+        let one = AnnotationRenderer.makeContext(size: CGSize(width: 10, height: 10))
+        let g1 = AnnotationRenderer.shadowGeometry(scale: 1, backingScale: 1, in: one)
+        let two = AnnotationRenderer.makeContext(size: CGSize(width: 20, height: 20))
+        two.scaleBy(x: 2, y: 2)
+        let g2 = AnnotationRenderer.shadowGeometry(scale: 1, backingScale: 2, in: two)
+        #expect(abs(g1.offset.height) == 1 && abs(g1.blur - 3) < 1e-9)
+        #expect(abs(g2.offset.height - g1.offset.height) < 1e-9 && abs(g2.offset.width) < 1e-9)
+        #expect(abs(g2.blur - g1.blur) < 1e-9)
     }
 }

@@ -17,7 +17,18 @@ public enum AnnotationRenderer {
     /// Draws the base image, then each pixelate region as a pixelated tile over it, then the other
     /// annotations in array order. Only the pixelated rects are processed, so redraws stay cheap.
     /// `ctx` user space must already be image pixels, y-down (caller flips). Ignores cropRect.
-    public static func draw(_ doc: MarkupDocument, in ctx: CGContext, excluding: Set<UUID> = []) {
+    /// `backingScale` is the device pixels per base-space unit already in the CTM: the window's backing
+    /// scale on screen, 1 (the default) for export bitmaps. It is factored out of the shadow, which
+    /// Core Graphics applies in base space.
+    public static func draw(_ doc: MarkupDocument, in ctx: CGContext, excluding: Set<UUID> = [],
+                            backingScale: CGFloat = 1) {
+        draw(doc, in: ctx, excluding: excluding, backingScale: backingScale, clipLayers: true)
+    }
+
+    /// `clipLayers: false` draws each shadowed shape's transparency layer over the whole clip, as before
+    /// v0.3; tests use it as the reference the clipped (faster) output must match pixel for pixel.
+    static func draw(_ doc: MarkupDocument, in ctx: CGContext, excluding: Set<UUID> = [],
+                     backingScale: CGFloat, clipLayers: Bool) {
         let visible = doc.annotations.filter { !excluding.contains($0.id) }
         let block = Pixelator.blockSize(scale: doc.scale)
         let height = CGFloat(doc.image.height)
@@ -33,12 +44,13 @@ public enum AnnotationRenderer {
         }
         ctx.restoreGState()
 
-        for a in visible { draw(a, scale: doc.scale, in: ctx) }
+        for a in visible { draw(a, scale: doc.scale, backingScale: backingScale, clipLayer: clipLayers, in: ctx) }
     }
 
     // MARK: - Per-annotation drawing
 
-    private static func draw(_ a: Annotation, scale: CGFloat, in ctx: CGContext) {
+    private static func draw(_ a: Annotation, scale: CGFloat, backingScale: CGFloat, clipLayer: Bool,
+                             in ctx: CGContext) {
         let color = a.style.color.cgColor
         let lineWidth = a.style.width.points * scale
         switch a.kind {
@@ -52,7 +64,8 @@ public enum AnnotationRenderer {
             ctx.restoreGState()
         default:
             ctx.saveGState()
-            let shadow = shadowGeometry(scale: scale, in: ctx)
+            if clipLayer { ctx.clip(to: layerClip(a, lineWidth: lineWidth, scale: scale, in: ctx)) }
+            let shadow = shadowGeometry(scale: scale, backingScale: backingScale, in: ctx)
             ctx.setShadow(offset: shadow.offset, blur: shadow.blur, color: CGColor(gray: 0, alpha: 0.35))
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             drawShape(a.kind, style: a.style, color: color, lineWidth: lineWidth, scale: scale, in: ctx)
@@ -61,13 +74,88 @@ public enum AnnotationRenderer {
         }
     }
 
-    /// Shadow offset and blur ignore the CTM, so map the image-space shadow (1 pt down, 3 pt blur)
-    /// through it. Correct for the y-up bitmap from `makeContext` and for a flipped, zoomed NSView.
-    private static func shadowGeometry(scale: CGFloat, in ctx: CGContext) -> (offset: CGSize, blur: CGFloat) {
+    /// Shadow offset and blur ignore the CTM: they are applied in base space. Map the image-space shadow
+    /// (1 pt down, 3 pt blur) through the CTM to device pixels, then divide by `backingScale`, the device
+    /// pixels per base-space unit (a Retina window's base space is points). Correct for the y-up bitmap from
+    /// `makeContext` (backing 1) and for a flipped, zoomed NSView on any display.
+    static func shadowGeometry(scale: CGFloat, backingScale: CGFloat,
+                               in ctx: CGContext) -> (offset: CGSize, blur: CGFloat) {
         let t = ctx.userSpaceToDeviceSpaceTransform
-        let offset = CGSize(width: 0, height: scale).applying(t)  // linear part only
+        let b = backingScale > 0 ? backingScale : 1
+        let device = CGSize(width: 0, height: scale).applying(t)  // linear part only
         let linearScale = sqrt(abs(t.a * t.d - t.b * t.c))
-        return (offset, 3 * scale * linearScale)
+        return (CGSize(width: device.width / b, height: device.height / b), 3 * scale * linearScale / b)
+    }
+
+    /// User-space rect holding everything a shadowed shape and its shadow can paint: the shape's ink (stroke,
+    /// arrowhead, text halo, callout tail and text) outset by the shadow's offset and blur, plus two device
+    /// pixels for antialiasing. Clipping the transparency layer to it keeps the layer small; nothing outside
+    /// it is painted, so the output is unchanged.
+    private static func layerClip(_ a: Annotation, lineWidth: CGFloat, scale: CGFloat, in ctx: CGContext) -> CGRect {
+        let t = ctx.userSpaceToDeviceSpaceTransform
+        let linearScale = max(sqrt(abs(t.a * t.d - t.b * t.c)), 1e-6)
+        let shadowOffset = scale, shadowBlur = 3 * scale  // image space, as in shadowGeometry
+        let outset = shadowOffset + 2 * shadowBlur + 2 / linearScale
+        return inkBounds(a, lineWidth: lineWidth, scale: scale).insetBy(dx: -outset, dy: -outset)
+    }
+
+    /// Image-space bounds of a shape's ink, generous where glyphs can overhang their typographic box.
+    private static func inkBounds(_ a: Annotation, lineWidth: CGFloat, scale: CGFloat) -> CGRect {
+        func box(_ points: [CGPoint]) -> CGRect {
+            let xs = points.map(\.x), ys = points.map(\.y)
+            return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+        }
+        func textBox(_ string: String, at origin: CGPoint, fontSize: CGFloat, halo: CGFloat) -> CGRect {
+            let size = TextLayout(string, fontSize: fontSize).size
+            let m = halo + fontSize / 2  // halo, plus glyph overhang past the typographic box
+            return CGRect(origin: origin, size: size).insetBy(dx: -m, dy: -m)
+        }
+        switch a.kind {
+        case .line(let s, let e):
+            return box([s, e]).insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2)
+        case .arrow(let s, let e):
+            var points = [s, e]
+            if let head = arrowHead(from: s, to: e, lineWidth: lineWidth, scale: scale) {
+                points += [head.left, head.right]
+            }
+            return box(points).insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2)
+        case .rect(let r):
+            return r.standardized.insetBy(dx: -lineWidth, dy: -lineWidth)  // miter corners
+        case .ellipse(let r):
+            return r.standardized.insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2)
+        case .text(let origin, let string):
+            return textBox(string, at: origin, fontSize: a.style.fontSize * scale, halo: 2 * scale)
+        case .callout(let b, let tail, let string):
+            let box = b.standardized
+            let pad = Annotation.calloutPaddingPoints * scale
+            let text = textBox(string, at: CGPoint(x: box.minX + pad, y: box.minY + pad),
+                               fontSize: a.style.fontSize * scale, halo: 0)
+            return box.union(CGRect(origin: tail, size: .zero)).union(text)
+        case .step(let c, let n):
+            let d = Annotation.stepDiameterPoints * scale
+            let circle = CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)
+            let size = TextLayout(String(n), fontSize: d * 0.55).size
+            let text = textBox(String(n), at: CGPoint(x: c.x - size.width / 2, y: c.y - size.height / 2),
+                               fontSize: d * 0.55, halo: 0)
+            return circle.union(text)
+        case .highlight(let r), .pixelate(let r):
+            return r.standardized
+        }
+    }
+
+    /// The arrowhead: its base on the shaft, and its two back corners. Nil for a zero-length arrow.
+    private static func arrowHead(from s: CGPoint, to e: CGPoint, lineWidth: CGFloat,
+                                  scale: CGFloat) -> (base: CGPoint, left: CGPoint, right: CGPoint)? {
+        let dx = e.x - s.x, dy = e.y - s.y
+        let len = hypot(dx, dy)
+        guard len > 0 else { return nil }
+        let ux = dx / len, uy = dy / len
+        let headLength = min(max(12 * scale, 4 * lineWidth), len)
+        let base = CGPoint(x: e.x - ux * headLength, y: e.y - uy * headLength)
+        let half = headLength * tan(.pi / 6)  // 30 degree half-angle
+        let nx = -uy, ny = ux
+        return (base, CGPoint(x: base.x + nx * half, y: base.y + ny * half),
+                CGPoint(x: base.x - nx * half, y: base.y - ny * half))
     }
 
     private static func drawShape(_ kind: AnnotationKind, style: AnnotationStyle, color: CGColor,
@@ -107,21 +195,14 @@ public enum AnnotationRenderer {
 
     private static func drawArrow(from s: CGPoint, to e: CGPoint, lineWidth: CGFloat, scale: CGFloat,
                                   in ctx: CGContext) {
-        let dx = e.x - s.x, dy = e.y - s.y
-        let len = hypot(dx, dy)
-        guard len > 0 else { return }
-        let ux = dx / len, uy = dy / len
-        let headLength = min(max(12 * scale, 4 * lineWidth), len)
-        let base = CGPoint(x: e.x - ux * headLength, y: e.y - uy * headLength)
+        guard let head = arrowHead(from: s, to: e, lineWidth: lineWidth, scale: scale) else { return }
         // Shaft stops at the head's base.
         ctx.move(to: s)
-        ctx.addLine(to: base)
+        ctx.addLine(to: head.base)
         ctx.strokePath()
-        let half = headLength * tan(.pi / 6)  // 30 degree half-angle
-        let nx = -uy, ny = ux
         ctx.move(to: e)
-        ctx.addLine(to: CGPoint(x: base.x + nx * half, y: base.y + ny * half))
-        ctx.addLine(to: CGPoint(x: base.x - nx * half, y: base.y - ny * half))
+        ctx.addLine(to: head.left)
+        ctx.addLine(to: head.right)
         ctx.closePath()
         ctx.fillPath()
     }

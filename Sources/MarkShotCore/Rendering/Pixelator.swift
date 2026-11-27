@@ -1,8 +1,9 @@
 import CoreGraphics
 
 public enum Pixelator {
+    /// 14 pt blocks: large enough that small UI text is neither readable nor recoverable.
     public static func blockSize(scale: CGFloat) -> Int {
-        max(4, Int(8 * scale))
+        max(4, Int(14 * scale))
     }
 
     /// `rect` (image pixels, y-down) clamped to the image and made integral; nil if nothing is left.
