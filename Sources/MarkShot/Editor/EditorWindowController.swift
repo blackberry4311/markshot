@@ -18,14 +18,15 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         self.state = state
         canvas = CanvasNSView(state: state)
 
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.minContentSize),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                              backing: .buffered, defer: false)
+        let window = EditorWindow(contentRect: NSRect(origin: .zero, size: Self.minContentSize),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                  backing: .buffered, defer: false)
         window.title = "MarkShot"
         window.isReleasedWhenClosed = false
         window.contentMinSize = Self.minContentSize
         super.init(window: window)
         window.delegate = self
+        window.keyEquivalentHandler = { [weak self] event in self?.handleKeyEquivalent(event) ?? false }
 
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -81,6 +82,24 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         AppCoordinator.shared.editorDidClose(self)
     }
 
+    // MARK: - Key equivalents
+
+    /// Editor shortcuts handled by the window itself, so they work whatever the main menu contains.
+    /// Later tasks extend this table (copy, save, undo…).
+    private static let keyCommands: [KeyCommand] = [
+        KeyCommand(key: "+", modifiers: .command, ignoresShift: true) { $0.zoomIn(nil) },
+        KeyCommand(key: "=", modifiers: .command, ignoresShift: true) { $0.zoomIn(nil) },
+        KeyCommand(key: "-", modifiers: .command, ignoresShift: true) { $0.zoomOut(nil) },
+        KeyCommand(key: "0", modifiers: .command) { $0.zoomToFit(nil) },
+        KeyCommand(key: "w", modifiers: .command) { $0.window?.performClose(nil) },
+    ]
+
+    private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
+        guard let command = Self.keyCommands.first(where: { $0.matches(event) }) else { return false }
+        command.action(self)
+        return true
+    }
+
     // MARK: - Zoom
 
     @objc private func clipViewFrameDidChange(_ notification: Notification) {
@@ -124,5 +143,33 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
         let center = canvas.transform.toView(centerInImage)
         canvas.scroll(CGPoint(x: center.x - visible.width / 2, y: center.y - visible.height / 2))
+    }
+}
+
+/// A key equivalent: the character (ignoring modifiers) plus exact device-independent modifiers.
+@MainActor
+private struct KeyCommand {
+    let key: String
+    let modifiers: NSEvent.ModifierFlags
+    /// For symbols such as "+" that need Shift on some layouts.
+    var ignoresShift = false
+    let action: (EditorWindowController) -> Void
+
+    func matches(_ event: NSEvent) -> Bool {
+        guard event.charactersIgnoringModifiers?.lowercased() == key else { return false }
+        var flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function])
+        if ignoresShift { flags.remove(.shift) }
+        return flags == modifiers
+    }
+}
+
+/// Offers key equivalents to the editor before the main menu sees them.
+private final class EditorWindow: NSWindow {
+    var keyEquivalentHandler: ((NSEvent) -> Bool)?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown, keyEquivalentHandler?(event) == true { return true }
+        return super.performKeyEquivalent(with: event)
     }
 }

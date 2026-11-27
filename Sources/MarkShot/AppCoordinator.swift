@@ -90,7 +90,8 @@ final class AppCoordinator: NSObject {
 
     // MARK: - Main menu (shown only while the app is .regular)
 
-    /// Minimal main menu; nil-targeted items go through the responder chain (window, then its controller).
+    /// Minimal main menu for discoverability; nil-targeted items go through the responder chain.
+    /// Editor shortcuts do not depend on it: `EditorWindowController` handles them itself.
     private func makeMainMenu() -> NSMenu {
         let main = NSMenu()
 
@@ -113,11 +114,6 @@ final class AppCoordinator: NSObject {
 
         let view = NSMenu(title: "View")
         view.addItem(withTitle: "Zoom In", action: #selector(EditorWindowController.zoomIn(_:)), keyEquivalent: "+")
-        // ⌘= (unshifted) also zooms in, as in most Mac apps.
-        let zoomInAlt = view.addItem(withTitle: "Zoom In", action: #selector(EditorWindowController.zoomIn(_:)),
-                                     keyEquivalent: "=")
-        zoomInAlt.isHidden = true
-        zoomInAlt.allowsKeyEquivalentWhenHidden = true
         view.addItem(withTitle: "Zoom Out", action: #selector(EditorWindowController.zoomOut(_:)), keyEquivalent: "-")
         view.addItem(withTitle: "Zoom to Fit", action: #selector(EditorWindowController.zoomToFit(_:)),
                      keyEquivalent: "0")
