@@ -59,11 +59,11 @@ After a capture, a preview of it slides in at the bottom-right of the screen you
   - **Open in Editor**: the same as a click.
   - **Copy**: copies the image at full resolution (as ⌘C in the editor), then the thumbnail goes away by the rule below.
   - **Save…**: a save panel opens at the screenshot folder with the capture time as the name. After saving, the thumbnail goes away and is not auto-saved again; cancel keeps it.
-  - **Share…**: the macOS share picker. After you choose a service the thumbnail goes away by the rule below; closing the picker keeps it.
+  - **Share…**: the macOS share picker. After you choose a service and it shares the image the thumbnail goes away by the rule below; closing the picker, or choosing a service and then cancelling its own sheet, keeps it.
   - **Delete**: discards the capture; it is never saved.
 - What happens when it goes away without a click follows **Save screenshots when closing the editor**: on, the capture is saved to the screenshot folder with its capture time as the name (the same folder and naming as auto-save); off, it is discarded. If the save fails, the editor opens with the capture and says why, so nothing is lost.
 - Several captures stack upward from the corner, newest at the bottom. When the next one wouldn't fit, the oldest goes away (saved or discarded as above).
-- Quitting MarkShot resolves the thumbnails the same way, once the quit is certain. With auto-save on they are saved first; if one can't be saved, MarkShot doesn't quit and opens that capture in the editor. With auto-save off they are discarded only if you confirm the quit; cancelling the "Quit anyway?" prompt keeps them.
+- Quitting MarkShot resolves the thumbnails the same way, once the quit is certain. With auto-save on, thumbnails are saved first, before editors; if anything then fails and the quit is cancelled, those thumbnails stay saved (a thumbnail that can't be saved opens in the editor instead). With auto-save off, thumbnails are discarded only once you confirm Quit; Cancel keeps them.
 
 ### Settings
 

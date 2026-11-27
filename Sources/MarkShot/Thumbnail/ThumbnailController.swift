@@ -358,9 +358,10 @@ final class ThumbnailController {
 
     /// Share…: writes a share temp file and opens the standard share picker anchored to the thumbnail. MarkShot is
     /// activated first, as services such as AirDrop and Messages show their sheet in MarkShot's process. A chosen
-    /// service → the dismissal rule, and MarkShot stays active so that sheet can take input (services that open
-    /// their own app activate it themselves); none → focus goes back to the app that had it and the timer
-    /// restarts.
+    /// service keeps the thumbnail (busy) and MarkShot active so that sheet can take input; once the service
+    /// reports it shared → the dismissal rule, and if it fails or the user cancels its sheet → the thumbnail
+    /// stays and its timer restarts. No service chosen → the same as a cancel. Focus goes back to the app that
+    /// had it at the end, unless the user moved on.
     private func share(_ thumbnail: Thumbnail) {
         let url: URL
         do {
@@ -384,17 +385,21 @@ final class ThumbnailController {
         // The controller owns the picker and its delegate until the delegate fires, so the callback still arrives
         // if the thumbnail is resolved (overflow, quit) and released while the picker is open.
         let session = ThumbnailShareDelegate(picker: picker)
-        session.onChoose = { [weak self, weak session, weak thumbnail] service in
+        // The session stays registered until the final callback: no service chosen, or the chosen service's own
+        // sheet finished (shared) or failed (including the user cancelling it).
+        let finish: (Bool?) -> Void = { [weak self, weak session, weak thumbnail] shared in
             guard let self else { return }
             self.shareSessions.removeAll { $0 === session }
-            if service == nil { Self.handBackFocus(to: previous) }
+            Self.handBackFocus(to: previous)
             guard let thumbnail else { return }
-            if service != nil {
+            if shared == true {
                 self.resolve(thumbnail, .dismiss)
             } else {
                 self.endBusy(thumbnail)
             }
         }
+        session.onChoose = { service in if service == nil { finish(nil) } }
+        session.onFinish = { shared in finish(shared) }
         picker.delegate = session
         shareSessions.append(session)
         picker.show(relativeTo: thumbnail.view.bounds, of: thumbnail.view, preferredEdge: .maxY)
@@ -572,12 +577,15 @@ private final class ThumbnailMenuItem: NSMenuItem {
     @objc private func fire() { handler() }
 }
 
-/// A thumbnail's open share picker: holds the picker (whose `delegate` is weak) and reports the service chosen
-/// (nil: closed without a choice).
+/// A thumbnail's open share picker: holds the picker (whose `delegate` is weak), reports the service chosen (nil:
+/// closed without a choice) and then, as the chosen service's delegate, whether it shared or failed/was cancelled.
 @MainActor
-private final class ThumbnailShareDelegate: NSObject, @preconcurrency NSSharingServicePickerDelegate {
+private final class ThumbnailShareDelegate: NSObject, @preconcurrency NSSharingServicePickerDelegate,
+                                            NSSharingServiceDelegate {
     let picker: NSSharingServicePicker
     var onChoose: ((NSSharingService?) -> Void)?
+    var onFinish: ((Bool) -> Void)?
+    private var finished = false
 
     init(picker: NSSharingServicePicker) {
         self.picker = picker
@@ -585,5 +593,24 @@ private final class ThumbnailShareDelegate: NSObject, @preconcurrency NSSharingS
 
     func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
         onChoose?(service)
+    }
+
+    func sharingServicePicker(_ picker: NSSharingServicePicker,
+                              delegateFor sharingService: NSSharingService) -> NSSharingServiceDelegate? {
+        self
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
+        finish(true)
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didFailToShareItems items: [Any], error: Error) {
+        finish(false)
+    }
+
+    private func finish(_ shared: Bool) {
+        guard !finished else { return }
+        finished = true
+        onFinish?(shared)
     }
 }
