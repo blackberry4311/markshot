@@ -1,10 +1,16 @@
-# MarkShot v0.1 — Manual test checklist
+# MarkShot — Manual test checklist
 
-None of this has been run yet: the build agents had no screen and no Screen Recording permission. Core logic is covered by 80 automated tests (`swift test`).
+None of this has been run yet: the build agents had no screen and no Screen Recording permission. Core logic is covered by 162 automated tests (`swift test`).
 
 **Before you start:** sign in to Xcode (Xcode → Settings → Accounts) so an Apple Development certificate exists; otherwise the app is signed ad-hoc and every rebuild can make Screen Recording look revoked. If that happens: `tccutil reset ScreenCapture black.markshot.Markshot`, then capture again and re-grant.
 
-Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Grant Screen Recording on the first capture (a relaunch may be needed). Use a Retina display, plus a 1× display where noted.
+Setup:
+1. Quit any running MarkShot first (menu bar icon ▸ Quit). A copy that is still running keeps the Ctrl-Shift-4 hotkey, and `open` may just bring that old copy to the front instead of starting the new build.
+2. `scripts/build-app.sh --install && open /Applications/MarkShot.app`.
+3. The bundle id is now `black.markshot.Markshot` (it was `dev.markshot.MarkShot`), so macOS treats this as a new app: expect to grant Screen Recording again on the first capture. The system prompt appears again (a relaunch may be needed).
+4. Optional: `tccutil reset ScreenCapture dev.markshot.MarkShot` removes the stale MarkShot row left in System Settings ▸ Privacy & Security ▸ Screen Recording by the old id.
+
+Use a Retina display, plus a 1× display where noted.
 
 **Shell and capture (Task 8)**
 1. Each menu capture mode (Region, Window, Full Screen) opens an editor showing the image.
@@ -15,7 +21,7 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 6. ⌘+ / ⌘= zoom in, ⌘− zooms out (scrolling when larger than the window), ⌘0 fits. These also show in the View menu.
 7. The Dock icon and app menu appear while an editor is open and disappear after the last one closes.
 8. Open Image… on a PNG opens an editor titled with the file name.
-9. Without permission: the first capture shows the system prompt. A later one shows the "Open System Settings" alert, and its button opens the Screen Recording pane.
+9. Without permission: the first capture shows the system prompt (after the bundle-id rename this happens once again, even if the old `dev.markshot.MarkShot` copy was granted). A later one shows the "Open System Settings" alert, and its button opens the Screen Recording pane.
 
 **Tools, selection, undo (Task 9)**
 10. Draw with every tool: arrow, line, rect, ellipse, highlight, pixelate, step, text, callout. The preview follows the drag, and the result stays selected with the tool still active.
@@ -57,7 +63,7 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 42. Close right after a copy or save → no prompt. Copy, then add or change an annotation, then close → prompt. Copy, double-click a text and commit it unchanged, then close → no prompt.
 43. An image with no annotations (or all of them deleted) closes without a prompt.
 44. After closing a capture editor, its temp PNG is gone from `$TMPDIR` (`ls $TMPDIR`). After closing an Open Image editor, the opened file is still there.
-45. Rebuild and reinstall (`scripts/build-app.sh --install`): the Screen Recording permission is still granted. This requires an Apple Development identity.
+45. From the second install onward (after Screen Recording was granted to `black.markshot.Markshot` once, see Setup 3), rebuild and reinstall (`scripts/build-app.sh --install`): the permission is still granted. This requires an Apple Development identity.
 
 **Quit (final fixes)**
 46. With an editor holding uncopied annotations, ⌘Q (or menu bar → Quit) shows "Quit anyway?". Cancel keeps everything open; Quit exits.
@@ -123,7 +129,7 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 **Core rules (Task 4)**
 87. Crop an image with no annotations, press ⌘C, then remove the crop (crop tool, ⌫, Enter) and press ⌘W: the close prompt appears. Cancel, press ⌘Z (the crop is back, as copied), then ⌘W: the window closes with no prompt. Without copying, crop and then remove the crop, then ⌘W: no prompt (as in v0.2).
 88. Apply a tight crop that leaves only a few points of a line or arrow showing at the crop's edge. Drag it mostly along the edge with a slight outward drift: it follows the drag along the edge instead of snapping back to where it started, and never shows less of itself than when the drag began. Drag it back in: it moves freely.
-89. Select a highlight while the arrow tool is current and pick a colour: the highlight recolours and the next new highlight uses that colour; the next arrow keeps its own colour. With nothing selected, a colour pick goes to the current tool.
+89. Switch to the Select tool (V), click a highlight to select it, and pick a colour: the highlight recolours. Press A and draw an arrow: it keeps the arrow's own colour (switching to A clears the selection). Press H and draw a highlight: it uses the colour just picked. Also: with H current, draw a highlight (it stays selected) and pick a colour: it recolours and the next highlight uses that colour. With nothing selected, a colour pick goes to the current tool.
 90. Every editor shortcut still works with the canvas focused: ⌘+ (with or without Shift), ⌘=, ⌘−, ⌘0, ⌘W, ⌘C, ⌥⌘C (1× copy, not a full copy), ⌘S, ⌘Z, ⇧⌘Z (redo, not undo). While typing in a text annotation: ⌘X, ⌘V, ⌘A, ⌘Z and ⇧⌘Z act on the text. With Caps Lock on, ⌘Z still undoes and ⌘C still copies.
 
 **Cleanup (Task 5)**
