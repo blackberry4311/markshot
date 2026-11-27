@@ -71,3 +71,4 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 50. Select a blue arrow while red is current: the swatch shows blue, and deselecting shows red.
 51. With H active, pick green and draw a highlight: it is green. Switch to A and draw an arrow: it uses the shared colour (unchanged). Switch back to H: the swatch shows green.
 52. Select an annotation and pick a colour or width: it restyles as one undo step (⌘Z restores it), as in v0.1.
+53. With the Select tool, select a highlight and pick blue: the highlight turns blue. Deselect, then pick H: the swatch shows blue. Pick R: the shared colour is unchanged.

@@ -23,6 +23,21 @@ public enum Tool: CaseIterable, Sendable {
         self = tool
     }
 
+    /// The drawing tool that makes annotations of `kind`.
+    public init(kind: AnnotationKind) {
+        switch kind {
+        case .arrow: self = .arrow
+        case .line: self = .line
+        case .rect: self = .rect
+        case .ellipse: self = .ellipse
+        case .highlight: self = .highlight
+        case .pixelate: self = .pixelate
+        case .text: self = .text
+        case .callout: self = .callout
+        case .step: self = .step
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .select: return "cursorarrow"

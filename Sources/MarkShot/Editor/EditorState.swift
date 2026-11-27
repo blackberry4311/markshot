@@ -58,15 +58,22 @@ final class EditorState {
         selectedAnnotation?.style ?? styles.style(for: tool)
     }
 
-    /// Sets the color for the current tool's new annotations and recolors the selection as one undo step.
+    /// The tool whose style a colour or width pick updates: the selected annotation's tool, else the current tool.
+    private var styleTarget: Tool {
+        selectedAnnotation.map { Tool(kind: $0.kind) } ?? tool
+    }
+
+    /// Recolors the selection as one undo step and sets the color for new annotations of its tool
+    /// (or of the current tool when nothing is selected).
     func setColor(_ color: PaletteColor) {
-        styles.setColor(color, for: tool)
+        styles.setColor(color, for: styleTarget)
         restyleSelection("Change Color") { $0.color = color }
     }
 
-    /// Sets the stroke width for the current tool's new annotations and applies it to the selection as one undo step.
+    /// Applies the stroke width to the selection as one undo step and sets it for new annotations of its tool
+    /// (or of the current tool when nothing is selected).
     func setWidth(_ width: StrokeWidth) {
-        styles.setWidth(width, for: tool)
+        styles.setWidth(width, for: styleTarget)
         restyleSelection("Change Width") { $0.width = width }
     }
 
