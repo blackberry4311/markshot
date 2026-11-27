@@ -13,7 +13,8 @@ enum ZoomMode: Equatable {
 final class EditorState {
     var document: MarkupDocument
     var tool: Tool = .select
-    var style: AnnotationStyle = .default
+    /// Styles for new annotations: the highlighter has its own, other tools share one.
+    var styles = ToolStyles()
     var selection: UUID?
     var zoom: ZoomMode = .fit
 
@@ -51,15 +52,21 @@ final class EditorState {
         selection.flatMap { document.annotation(id: $0) }
     }
 
-    /// Sets the color for new annotations and recolors the selection as one undo step.
+    /// What the toolbar's colour and width controls show: the selected annotation's style,
+    /// or the style the current tool will draw with when nothing is selected.
+    var displayedStyle: AnnotationStyle {
+        selectedAnnotation?.style ?? styles.style(for: tool)
+    }
+
+    /// Sets the color for the current tool's new annotations and recolors the selection as one undo step.
     func setColor(_ color: PaletteColor) {
-        style.color = color
+        styles.setColor(color, for: tool)
         restyleSelection("Change Color") { $0.color = color }
     }
 
-    /// Sets the stroke width for new annotations and applies it to the selection as one undo step.
+    /// Sets the stroke width for the current tool's new annotations and applies it to the selection as one undo step.
     func setWidth(_ width: StrokeWidth) {
-        style.width = width
+        styles.setWidth(width, for: tool)
         restyleSelection("Change Width") { $0.width = width }
     }
 

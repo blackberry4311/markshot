@@ -8,14 +8,14 @@ extension CanvasNSView {
     var isEditingText: Bool { textEditor != nil }
 
     /// The annotation being edited with the text typed so far (a callout box grown to fit it).
-    /// A new draft follows the current style, so picking a color while typing recolors it; an existing
+    /// A new draft follows the text/callout tools' (shared) style, so picking a color while typing recolors it; an existing
     /// annotation is read from the document, so toolbar restyles of it are kept. Nil when not editing.
     var editedAnnotation: Annotation? {
         guard let editor = textEditor else { return nil }
         var base: Annotation
         if editor.isNew {
             base = editor.original
-            base.style = state.style
+            base.style = state.styles.style(for: .text)  // text and callout share a style
         } else {
             guard let current = state.document.annotation(id: editor.original.id) else { return nil }
             base = current

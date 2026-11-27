@@ -19,13 +19,13 @@ struct EditorToolbar: View {
             Divider().frame(height: 20)
             HStack(spacing: 4) {
                 ForEach(PaletteColor.allCases, id: \.self) { color in
-                    SwatchButton(color: color, isSelected: state.style.color == color) { state.setColor(color) }
+                    SwatchButton(color: color, isSelected: state.displayedStyle.color == color) { state.setColor(color) }
                 }
             }
             Divider().frame(height: 20)
             HStack(spacing: 2) {
                 ForEach(StrokeWidth.allCases, id: \.self) { width in
-                    WidthButton(width: width, isSelected: state.style.width == width) { state.setWidth(width) }
+                    WidthButton(width: width, isSelected: state.displayedStyle.width == width) { state.setWidth(width) }
                 }
             }
             Spacer(minLength: 10)

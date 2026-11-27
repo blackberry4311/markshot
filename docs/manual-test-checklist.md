@@ -63,3 +63,11 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 46. With an editor holding uncopied annotations, ⌘Q (or menu bar → Quit) shows "Quit anyway?". Cancel keeps everything open; Quit exits.
 47. After quitting with capture editors open, no `markshot-*.png` files remain in `$TMPDIR`.
 48. Coloured text, step numbers (white on colour) and callout text (white) look the same in the editor and in the pasted image.
+
+## v0.2
+
+**Per-tool highlight colour, toolbar follows selection (Task 2)**
+49. Pick H: the swatch shows yellow. Pick R: it shows the previous shared colour.
+50. Select a blue arrow while red is current: the swatch shows blue, and deselecting shows red.
+51. With H active, pick green and draw a highlight: it is green. Switch to A and draw an arrow: it uses the shared colour (unchanged). Switch back to H: the swatch shows green.
+52. Select an annotation and pick a colour or width: it restyles as one undo step (⌘Z restores it), as in v0.1.

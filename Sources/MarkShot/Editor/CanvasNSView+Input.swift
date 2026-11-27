@@ -30,12 +30,12 @@ extension CanvasNSView {
             beginSelectGesture(at: p)
         case .crop:
             let doc = state.document
-            gesture = .cropping(DrawingSession(tool: .crop, style: state.style, start: clampedToVisible(p),
+            gesture = .cropping(DrawingSession(tool: .crop, style: state.styles.style(for: .crop), start: clampedToVisible(p),
                                                imageSize: doc.imageSize, scale: doc.scale, nextStepNumber: 1))
         default:
             let doc = state.document
             guard visibleBounds.contains(p) else { return }
-            gesture = .drawing(DrawingSession(tool: state.tool, style: state.style, start: p,
+            gesture = .drawing(DrawingSession(tool: state.tool, style: state.styles.style(for: state.tool), start: p,
                                               imageSize: doc.imageSize, scale: doc.scale,
                                               nextStepNumber: doc.nextStepNumber()))
         }
