@@ -24,6 +24,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/MarkShot" "$APP/Contents/MacOS/MarkShot"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 ID="$(security find-identity -v -p codesigning | grep "Apple Development" | head -n1 | awk '{print $2}' || true)"
 if [ -z "$ID" ]; then
