@@ -25,4 +25,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Create the coordinator at launch so the global hotkey is registered before the menu is opened.
         _ = AppCoordinator.shared
     }
+
+    /// Quit (menu bar extra or ⌘Q) skips the per-window close sheet, so ask once for all editors
+    /// whose annotations would be lost.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let unsaved = AppCoordinator.shared.editors.filter { $0.commitAndCheckUnsaved() }.count
+        guard unsaved > 0 else { return .terminateNow }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = unsaved == 1
+            ? "You have 1 screenshot with unsaved annotations. Quit anyway?"
+            : "You have \(unsaved) screenshots with unsaved annotations. Quit anyway?"
+        alert.addButton(withTitle: "Quit").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+    }
+
+    /// Windows are not closed on quit, so `windowWillClose` never runs: remove capture temp files here.
+    func applicationWillTerminate(_ notification: Notification) {
+        for editor in AppCoordinator.shared.editors { editor.deleteCaptureFile() }
+    }
 }

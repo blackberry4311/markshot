@@ -9,7 +9,8 @@ final class AppCoordinator: NSObject {
     static let shared = AppCoordinator()
 
     private let capturer = ScreenCapturer()
-    private var editors: [EditorWindowController] = []
+    /// The open editor windows, in opening order.
+    private(set) var editors: [EditorWindowController] = []
     private var hotkey: GlobalHotkey?
     private var isCapturing = false
 

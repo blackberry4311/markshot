@@ -143,8 +143,21 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification,
                                                   object: scrollView.contentView)
-        if let captureURL { try? FileManager.default.removeItem(at: captureURL) }
+        deleteCaptureFile()
         AppCoordinator.shared.editorDidClose(self)
+    }
+
+    /// Deletes the temporary capture file, if any. Called on window close and on app quit.
+    func deleteCaptureFile() {
+        if let captureURL { try? FileManager.default.removeItem(at: captureURL) }
+        captureURL = nil
+    }
+
+    /// Commits an open text edit, then reports whether closing now would lose annotations
+    /// (the same condition as the close sheet). Used by the quit prompt.
+    func commitAndCheckUnsaved() -> Bool {
+        canvas.commitTextEdit()
+        return state.hasUnsavedAnnotations
     }
 
     // MARK: - Export
