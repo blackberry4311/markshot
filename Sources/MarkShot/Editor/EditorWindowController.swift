@@ -352,11 +352,13 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 }
 
 extension EditorWindowController: NSMenuItemValidation {
-    /// Copy, Copy 1× and Save do nothing useful behind a sheet (the Save panel or the close prompt): they
-    /// would copy the image from under the panel, so they are disabled while one is attached.
+    /// Copy, Copy 1×, Save and the zoom items do nothing useful behind a sheet (the Save panel or the close
+    /// prompt): they would copy the image from under the panel or zoom a canvas the user can't work with, so
+    /// they are disabled while one is attached. (Their key equivalents are gated by `editorHasKeyFocus`.)
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(copy(_:)), #selector(copyOneX(_:)), #selector(saveDocument(_:)):
+        case #selector(copy(_:)), #selector(copyOneX(_:)), #selector(saveDocument(_:)),
+             #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(zoomToFit(_:)):
             return window?.attachedSheet == nil
         default:
             return true
