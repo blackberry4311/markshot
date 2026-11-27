@@ -27,6 +27,8 @@ final class ThumbnailController {
 
     /// Showing thumbnails, oldest first, across all screens.
     private var thumbnails: [Thumbnail] = []
+    /// While true (the quit prompt is up), no timer runs.
+    private var timersPaused = false
 
     private init() {
         // A display was added, removed or rearranged, or the Dock moved: re-stack (a thumbnail whose screen is
@@ -54,7 +56,7 @@ final class ThumbnailController {
         wire(thumbnail)
         thumbnails.append(thumbnail)
         layout(entering: thumbnail)
-        thumbnail.startTimer()
+        restartTimerIfIdle(thumbnail)
     }
 
     /// Resolves `thumbnail` once (later calls do nothing), removes its panel and re-stacks the rest.
@@ -63,8 +65,9 @@ final class ThumbnailController {
         layout()
     }
 
-    /// Quit: applies the dismissal rule to every thumbnail, without animation. Returns false if any save
-    /// failed; each failed capture is then open in an editor showing the error.
+    /// Quit with auto-save on: applies the dismissal rule to every thumbnail, without animation. Returns false
+    /// if any save failed; each failed capture is then open in an editor showing the error. Call it only when
+    /// nothing else can cancel the quit afterwards except a failed save.
     func resolveAllForQuit() -> Bool {
         var allSaved = true
         for thumbnail in thumbnails where finish(thumbnail, .dismiss, exit: .none) == false {
@@ -73,9 +76,29 @@ final class ThumbnailController {
         return allSaved
     }
 
-    /// Last resort at termination: discards whatever is left (normally nothing, `resolveAllForQuit` ran first).
+    /// Quit with auto-save off, once quitting is certain (the dismissal rule then discards), and the last resort
+    /// in `applicationWillTerminate`: discards whatever is left, without animation.
     func discardAll() {
         for thumbnail in thumbnails { _ = finish(thumbnail, .discard, exit: .none) }
+    }
+
+    /// Stops every timer, e.g. while the quit prompt is up, so no thumbnail goes away behind it.
+    func pauseTimers() {
+        timersPaused = true
+        for thumbnail in thumbnails { thumbnail.stopTimer() }
+    }
+
+    /// Undoes `pauseTimers`: each idle thumbnail gets its full lifetime again.
+    func resumeTimers() {
+        timersPaused = false
+        for thumbnail in thumbnails { restartTimerIfIdle(thumbnail) }
+    }
+
+    /// (Re)starts the lifetime at full length unless the thumbnail is hovered, being swiped, resolved, or timers
+    /// are paused.
+    private func restartTimerIfIdle(_ thumbnail: Thumbnail) {
+        guard !thumbnail.resolved, !thumbnail.isHovered, !thumbnail.isSwiping, !timersPaused else { return }
+        thumbnail.startTimer()
     }
 
     // MARK: - Resolving
@@ -124,12 +147,15 @@ final class ThumbnailController {
         let editor = AppCoordinator.shared.openEditor(image: thumbnail.image, scale: thumbnail.scale, title: nil,
                                                       captureURL: thumbnail.captureURL,
                                                       createdAt: thumbnail.capturedAt)
-        if let failure { editor.showSaveFailed(failure) }
+        if let failure { editor.showSaveFailed(failure, advice: Self.saveFailedAdvice) }
     }
+
+    private static let saveFailedAdvice =
+        "Save it elsewhere with ⌘S, or choose another screenshot folder in ⇧⌘5 → Options."
 
     private func remove(_ panel: ThumbnailPanel, exit: Exit) {
         guard exit != .none, !Self.reduceMotion, let screen = panel.screen ?? NSScreen.main else {
-            panel.orderOut(nil)
+            panel.close()
             return
         }
         var target = panel.frame
@@ -140,7 +166,7 @@ final class ThumbnailController {
             panel.animator().setFrame(target, display: true)
             panel.animator().alphaValue = 0
         }, completionHandler: {
-            MainActor.assumeIsolated { panel.orderOut(nil) }
+            MainActor.assumeIsolated { panel.close() }
         })
     }
 
@@ -160,11 +186,11 @@ final class ThumbnailController {
             guard let self, let thumbnail else { return }
             self.resolve(thumbnail, .dismiss)
         }
-        view.onHover = { [weak thumbnail] inside in
-            guard let thumbnail, !thumbnail.resolved else { return }
+        view.onHover = { [weak self, weak thumbnail] inside in
+            guard let self, let thumbnail, !thumbnail.resolved else { return }
             thumbnail.isHovered = inside
             // Hovering pauses the timer; leaving restarts it at the full lifetime.
-            if inside { thumbnail.stopTimer() } else if !thumbnail.isSwiping { thumbnail.startTimer() }
+            if inside { thumbnail.stopTimer() } else { self.restartTimerIfIdle(thumbnail) }
         }
         view.onSwipeMoved = { [weak thumbnail] dx in
             guard let thumbnail, !thumbnail.resolved else { return }
@@ -180,8 +206,8 @@ final class ThumbnailController {
             if ThumbnailGesture.swipeDismisses(dx: dx) {
                 self.resolve(thumbnail, .dismiss, exit: .slideRight)
             } else {
-                self.move(thumbnail.panel, to: thumbnail.home, animated: true)  // spring back
-                if !thumbnail.isHovered { thumbnail.startTimer() }
+                self.move(thumbnail, to: thumbnail.home, animated: true)  // spring back
+                self.restartTimerIfIdle(thumbnail)
             }
         }
         // Drag-out (to another app or Finder) is not handled yet: `view.onDragOut` is left unset.
@@ -218,9 +244,9 @@ final class ThumbnailController {
                     start.origin.x = screen.frame.maxX + Self.margin
                     thumbnail.panel.setFrame(Self.reduceMotion ? frame : start, display: false)
                     thumbnail.panel.orderFrontRegardless()
-                    move(thumbnail.panel, to: frame, animated: true)
+                    move(thumbnail, to: frame, animated: true)
                 } else if !thumbnail.isSwiping {
-                    move(thumbnail.panel, to: frame, animated: true)
+                    move(thumbnail, to: frame, animated: true)
                 }
             }
         }
@@ -232,17 +258,31 @@ final class ThumbnailController {
         NSScreen.screens.first { $0.displayID == thumbnail.displayID } ?? NSScreen.main
     }
 
-    private func move(_ panel: ThumbnailPanel, to frame: CGRect, animated: Bool) {
-        guard panel.frame != frame else { return }
-        guard animated, !Self.reduceMotion else {
+    /// Moves the panel (animated unless Reduce Motion is on), then syncs the hover state with where the mouse
+    /// is: a thumbnail that arrives under a still pointer gets no `mouseEntered`, and one that moves away from
+    /// it no `mouseExited`.
+    private func move(_ thumbnail: Thumbnail, to frame: CGRect, animated: Bool) {
+        let panel = thumbnail.panel
+        guard animated, !Self.reduceMotion, panel.frame != frame else {
             panel.setFrame(frame, display: true)
+            syncHover(thumbnail)
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = Self.moveDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().setFrame(frame, display: true)
-        }
+        }, completionHandler: { [weak self, weak thumbnail] in
+            MainActor.assumeIsolated {
+                guard let self, let thumbnail else { return }
+                self.syncHover(thumbnail)
+            }
+        })
+    }
+
+    private func syncHover(_ thumbnail: Thumbnail) {
+        guard !thumbnail.resolved, !thumbnail.isSwiping else { return }
+        thumbnail.view.syncHover()  // reports a change through `onHover`
     }
 
     private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

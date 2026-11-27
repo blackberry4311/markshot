@@ -59,17 +59,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Quit (menu bar extra or ⌘Q) skips the per-window close sheet, so ask once for all editors
     /// whose annotations or crop would be lost.
-    /// Floating thumbnails are resolved first, by the dismissal rule (saved with auto-save on, else discarded).
-    /// If one couldn't be saved, quitting is cancelled before the editors are considered: that capture opens in
-    /// an editor showing why.
-    /// With auto-save on there is no prompt: every editor is auto-saved first (before `applicationWillTerminate`
-    /// deletes the capture temp files). If any save fails, quitting is cancelled: the saved editors close, the
-    /// failed ones stay open, and one alert says how many failed and why.
+    /// Floating thumbnails are resolved only once quitting is certain, so a cancelled quit never loses one:
+    /// - Auto-save on: they are saved first (a failed save must be able to cancel the quit). If one couldn't be
+    ///   saved, quitting is cancelled before the editors are considered: that capture opens in an editor
+    ///   showing why. Then every editor is auto-saved with no prompt (before `applicationWillTerminate` deletes
+    ///   the capture temp files). If any save fails, quitting is cancelled: the saved editors close, the failed
+    ///   ones stay open, and one alert says how many failed and why.
+    /// - Auto-save off: the editors' prompt runs as before, with the thumbnails' timers paused while it shows;
+    ///   the thumbnails are discarded (their dismissal rule) only when the answer is Quit.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard ThumbnailController.shared.resolveAllForQuit() else { return .terminateCancel }
-        if SettingsKeys.autoSavesOnClose { return autoSaveBeforeQuit() }
+        let thumbnails = ThumbnailController.shared
+        if SettingsKeys.autoSavesOnClose {
+            guard thumbnails.resolveAllForQuit() else { return .terminateCancel }
+            return autoSaveBeforeQuit()
+        }
         let unsaved = AppCoordinator.shared.editors.filter { $0.commitAndCheckUnsaved() }.count
-        guard unsaved > 0 else { return .terminateNow }
+        guard unsaved > 0 else {
+            thumbnails.discardAll()
+            return .terminateNow
+        }
         NSApp.activate()
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -78,7 +86,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             : "You have \(unsaved) screenshots with unsaved changes. Quit anyway?"
         alert.addButton(withTitle: "Quit").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        thumbnails.pauseTimers()
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            thumbnails.resumeTimers()
+            return .terminateCancel
+        }
+        thumbnails.discardAll()
+        return .terminateNow
     }
 
     private func autoSaveBeforeQuit() -> NSApplication.TerminateReply {

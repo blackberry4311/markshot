@@ -229,15 +229,16 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         }
     }
 
+    nonisolated static let autoSaveFailedAdvice = "Save it elsewhere with ⌘S, or turn off auto-save in Settings."
+
     /// The sheet for a failed auto-save (on close, or when a dismissed floating thumbnail couldn't be saved and
-    /// opened this editor instead); the window stays open.
-    func showSaveFailed(_ error: Error) {
+    /// opened this editor instead): the reason, then `advice`. The window stays open.
+    func showSaveFailed(_ error: Error, advice: String = autoSaveFailedAdvice) {
         guard let window else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Couldn’t save the screenshot"
-        alert.informativeText = AutoSaveFailure.explanation(of: error)
-            + "\n\nSave it elsewhere with ⌘S, or turn off auto-save in Settings."
+        alert.informativeText = AutoSaveFailure.explanation(of: error) + "\n\n" + advice
         alert.beginSheetModal(for: window)
     }
 

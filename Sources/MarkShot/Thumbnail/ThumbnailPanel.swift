@@ -45,6 +45,7 @@ final class ThumbnailView: NSView {
     private let imageLayer = CALayer()
     private let closeButton = ThumbnailCloseButton()
     private var trackingArea: NSTrackingArea?
+    private var isHovered = false
     /// Mouse-down location in screen coordinates (the panel itself moves during a swipe).
     private var dragStart: NSPoint?
     private var gesture: ThumbnailGesture = .undecided
@@ -96,14 +97,23 @@ final class ThumbnailView: NSView {
         trackingArea = area
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        closeButton.isHidden = false
-        onHover?(true)
+    override func mouseEntered(with event: NSEvent) { setHovered(true) }
+    override func mouseExited(with event: NSEvent) { setHovered(false) }
+
+    /// After the panel moved without the mouse moving: sets the hover state from where the pointer is, and
+    /// re-adds the tracking area so its next event is relative to that state (an area added with the pointer
+    /// inside reports the exit first).
+    func syncHover() {
+        guard let window else { return }
+        updateTrackingAreas()
+        setHovered(NSMouseInRect(NSEvent.mouseLocation, window.frame, false))
     }
 
-    override func mouseExited(with event: NSEvent) {
-        closeButton.isHidden = true
-        onHover?(false)
+    private func setHovered(_ hovered: Bool) {
+        closeButton.isHidden = !hovered
+        guard hovered != isHovered else { return }
+        isHovered = hovered
+        onHover?(hovered)
     }
 
     @objc private func closeClicked() { onClose?() }

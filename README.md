@@ -56,7 +56,7 @@ After a capture, a preview of it slides in at the bottom-right of the screen you
 - **×** (top-left, shown while the mouse is over it) or **swipe it right** (drag it more than about 60 pt to the right; a shorter swipe springs back) makes it go away at once.
 - What happens when it goes away without a click follows **Save screenshots when closing the editor**: on, the capture is saved to the screenshot folder with its capture time as the name (the same folder and naming as auto-save); off, it is discarded. If the save fails, the editor opens with the capture and says why, so nothing is lost.
 - Several captures stack upward from the corner, newest at the bottom. When the next one wouldn't fit, the oldest goes away (saved or discarded as above).
-- Quitting MarkShot resolves the thumbnails the same way first. If one can't be saved, MarkShot doesn't quit and opens that capture in the editor.
+- Quitting MarkShot resolves the thumbnails the same way, once the quit is certain. With auto-save on they are saved first; if one can't be saved, MarkShot doesn't quit and opens that capture in the editor. With auto-save off they are discarded only if you confirm the quit; cancelling the "Quit anyway?" prompt keeps them.
 
 ### Settings
 
@@ -67,7 +67,7 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
 - **Use macOS Screenshot Keys (⇧⌘4, ⇧⌘3)** sets Region to ⇧⌘4 and Full Screen to ⇧⌘3. macOS keeps these for itself until you turn its own shortcuts off: open System Settings → Keyboard → Keyboard Shortcuts → Screenshots and untick "Save picture of selected area as a file" (⇧⌘4) and "Save picture of screen as a file" (⇧⌘3). Until then a warning under the shortcut names the macOS shortcut, with an **Open Keyboard Settings…** button. The warning goes away when you come back to the Settings window. MarkShot never changes system settings itself.
 - **Launch at login** starts MarkShot when you log in. If macOS asks you to allow it, the window says so and **Open Login Items…** takes you to System Settings → General → Login Items.
 - **Show icon in menu bar** hides or shows the camera icon. With the icon hidden, open MarkShot again from Applications or Spotlight to get Settings back (this also works while it is running, as long as no editor or Settings window is open; with one open, opening MarkShot again just brings it forward). The shortcuts keep working without the icon.
-- **Show floating thumbnail after a capture** (on by default) shows a [floating thumbnail](#floating-thumbnail) after each capture instead of opening the editor straight away. The caption under it says what happens to a thumbnail you ignore: "If you ignore it, it’s saved to <folder>." with auto-save on, or "If you ignore it, it’s discarded." with it off.
+- **Show floating thumbnail after a capture** (on by default) shows a [floating thumbnail](#floating-thumbnail) after each capture instead of opening the editor straight away. The caption under it says what happens to a thumbnail you ignore: "If you ignore it, it’s saved to <folder>." with auto-save on, or "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it." with it off.
 - **Save screenshots when closing the editor** (off by default) saves each screenshot as a PNG when you close its editor, like the macOS screenshot tool:
   - **Folder:** the macOS screenshot location (set in macOS's ⇧⌘5 → Options), if that folder exists; otherwise your Desktop. The caption under the switch shows the folder, and is updated when you come back to the Settings window. MarkShot has no folder setting of its own.
   - **Name:** `Screenshot yyyy-MM-dd at HH.mm.ss.png`, with the capture time for captures and the closing time for opened images. If the name is taken, ` (2)`, ` (3)`… is added; nothing is overwritten.
@@ -147,7 +147,7 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Own save folder option.** Auto-save follows the macOS screenshot folder (set in ⇧⌘5 → Options); add a "Choose…" override in Settings for people who want MarkShot files kept apart.
 - [ ] **Exact capture time in file names.** Auto-saved and shared files use the time the editor opened, which can be a second after the shot.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–147 for v0.6–v0.8 have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–149 for v0.6–v0.8 have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
