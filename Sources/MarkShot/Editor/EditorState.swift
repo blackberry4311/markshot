@@ -31,6 +31,34 @@ final class EditorState {
         registerUndo(restoring: before, actionName: actionName)
     }
 
+    var selectedAnnotation: Annotation? {
+        selection.flatMap { document.annotation(id: $0) }
+    }
+
+    /// Sets the color for new annotations and recolors the selection as one undo step.
+    func setColor(_ color: PaletteColor) {
+        style.color = color
+        restyleSelection("Change Color") { $0.color = color }
+    }
+
+    /// Sets the stroke width for new annotations and applies it to the selection as one undo step.
+    func setWidth(_ width: StrokeWidth) {
+        style.width = width
+        restyleSelection("Change Width") { $0.width = width }
+    }
+
+    func deleteSelection() {
+        guard let id = selection else { return }
+        apply("Delete") { $0.remove(id: id) }
+        selection = nil
+    }
+
+    private func restyleSelection(_ actionName: String, _ change: (inout AnnotationStyle) -> Void) {
+        guard var annotation = selectedAnnotation else { return }
+        change(&annotation.style)
+        apply(actionName) { $0.update(annotation) }
+    }
+
     private func restore(_ snapshot: MarkupDocument, actionName: String) {
         let current = document
         document = snapshot

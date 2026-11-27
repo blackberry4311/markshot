@@ -1,7 +1,8 @@
 import AppKit
+import SwiftUI
 import MarkShotCore
 
-/// One editor window per image: a scroll view whose document view is the canvas.
+/// One editor window per image: the SwiftUI toolbar above a scroll view whose document view is the canvas.
 @MainActor
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private static let zoomStep: CGFloat = 1.25
@@ -13,17 +14,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     private let scrollView = NSScrollView()
     private let canvas: CanvasNSView
+    private let toolbar: NSHostingView<EditorToolbar>
 
     init(state: EditorState) {
         self.state = state
         canvas = CanvasNSView(state: state)
+        toolbar = NSHostingView(rootView: EditorToolbar(state: state))
 
         let window = EditorWindow(contentRect: NSRect(origin: .zero, size: Self.minContentSize),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
         window.title = "MarkShot"
         window.isReleasedWhenClosed = false
-        window.contentMinSize = Self.minContentSize
         super.init(window: window)
         window.delegate = self
         window.keyEquivalentHandler = { [weak self] event in self?.handleKeyEquivalent(event) ?? false }
@@ -34,7 +36,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = false
         scrollView.documentView = canvas
-        window.contentView = scrollView
+        window.contentView = makeContentView()
+        window.makeFirstResponder(canvas)
 
         scrollView.contentView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(clipViewFrameDidChange(_:)),
@@ -49,18 +52,40 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Window
 
-    /// Content sized to the image's point size, capped at 85% of the visible frame (aspect kept), centered.
+    private func makeContentView() -> NSView {
+        let container = NSView()
+        for view in [toolbar, scrollView] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            toolbar.topAnchor.constraint(equalTo: container.topAnchor),
+            toolbar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            toolbar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        return container
+    }
+
+    /// Canvas sized to the image's point size, capped at 85% of the visible frame (aspect kept), centered.
+    /// The window is never narrower than the toolbar.
     private func placeWindow() {
         guard let window, let screen = Self.screenUnderMouse() else { return }
+        let bar = toolbar.fittingSize
+        window.contentMinSize = NSSize(width: max(Self.minContentSize.width, bar.width.rounded(.up)),
+                                       height: Self.minContentSize.height + bar.height)
         let doc = state.document
         let pointSize = NSSize(width: doc.imageSize.width / doc.scale, height: doc.imageSize.height / doc.scale)
         let visible = screen.visibleFrame
         let chrome = window.frameRect(forContentRect: .zero).size
-        let maxContent = NSSize(width: visible.width * 0.85 - chrome.width,
-                                height: visible.height * 0.85 - chrome.height)
-        let factor = min(1, maxContent.width / max(pointSize.width, 1), maxContent.height / max(pointSize.height, 1))
-        let content = NSSize(width: max(Self.minContentSize.width, (pointSize.width * factor).rounded()),
-                             height: max(Self.minContentSize.height, (pointSize.height * factor).rounded()))
+        let maxCanvas = NSSize(width: visible.width * 0.85 - chrome.width,
+                               height: visible.height * 0.85 - chrome.height - bar.height)
+        let factor = min(1, maxCanvas.width / max(pointSize.width, 1), maxCanvas.height / max(pointSize.height, 1))
+        let content = NSSize(width: max(window.contentMinSize.width, (pointSize.width * factor).rounded()),
+                             height: max(window.contentMinSize.height, (pointSize.height * factor).rounded() + bar.height))
         let frameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size
         window.setFrame(NSRect(x: (visible.midX - frameSize.width / 2).rounded(),
                                y: (visible.midY - frameSize.height / 2).rounded(),
@@ -85,14 +110,24 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Key equivalents
 
     /// Editor shortcuts handled by the window itself, so they work whatever the main menu contains.
-    /// Later tasks extend this table (copy, save, undo…).
+    /// Later tasks extend this table (copy, save…).
     private static let keyCommands: [KeyCommand] = [
+        KeyCommand(key: "z", modifiers: .command) { $0.undo() },
+        KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.redo() },
         KeyCommand(key: "+", modifiers: .command, ignoresShift: true) { $0.zoomIn(nil) },
         KeyCommand(key: "=", modifiers: .command, ignoresShift: true) { $0.zoomIn(nil) },
         KeyCommand(key: "-", modifiers: .command, ignoresShift: true) { $0.zoomOut(nil) },
         KeyCommand(key: "0", modifiers: .command) { $0.zoomToFit(nil) },
         KeyCommand(key: "w", modifiers: .command) { $0.window?.performClose(nil) },
     ]
+
+    private func undo() {
+        if state.undoManager.canUndo { state.undoManager.undo() }
+    }
+
+    private func redo() {
+        if state.undoManager.canRedo { state.undoManager.redo() }
+    }
 
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
         guard let command = Self.keyCommands.first(where: { $0.matches(event) }) else { return false }

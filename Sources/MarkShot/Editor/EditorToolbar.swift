@@ -1,0 +1,137 @@
+import SwiftUI
+import MarkShotCore
+
+/// Tools, palette, stroke widths, then Copy / Save. Hosted in an `NSHostingView` above the canvas.
+@MainActor
+struct EditorToolbar: View {
+    let state: EditorState
+    /// Nil until export is wired; the buttons show disabled.
+    var onCopy: (() -> Void)?
+    var onSave: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                ForEach(Tool.allCases, id: \.self) { tool in
+                    ToolButton(tool: tool, isSelected: state.tool == tool) { state.tool = tool }
+                }
+            }
+            Divider().frame(height: 20)
+            HStack(spacing: 4) {
+                ForEach(PaletteColor.allCases, id: \.self) { color in
+                    SwatchButton(color: color, isSelected: state.style.color == color) { state.setColor(color) }
+                }
+            }
+            Divider().frame(height: 20)
+            HStack(spacing: 2) {
+                ForEach(StrokeWidth.allCases, id: \.self) { width in
+                    WidthButton(width: width, isSelected: state.style.width == width) { state.setWidth(width) }
+                }
+            }
+            Spacer(minLength: 10)
+            Button { onCopy?() } label: { Label("Copy", systemImage: "doc.on.doc") }
+                .disabled(onCopy == nil)
+                .help("Copy to clipboard (⌘C)")
+            Button { onSave?() } label: { Label("Save", systemImage: "square.and.arrow.down") }
+                .disabled(onSave == nil)
+                .help("Save as PNG (⌘S)")
+        }
+        .focusable(false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+}
+
+private struct ToolButton: View {
+    let tool: Tool
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: tool.symbolName)
+                .frame(width: 26, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(ToolbarItemStyle(isSelected: isSelected))
+        .help("\(tool.title) (\(tool.shortcut.uppercased()))")
+    }
+}
+
+private struct SwatchButton: View {
+    let color: PaletteColor
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(Color(cgColor: color.cgColor))
+                .frame(width: 16, height: 16)
+                .padding(3)
+                .overlay(Circle().strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(color.title)
+    }
+}
+
+private struct WidthButton: View {
+    let width: StrokeWidth
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Capsule()
+                .frame(width: 16, height: width.points * 0.75)
+                .frame(width: 26, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(ToolbarItemStyle(isSelected: isSelected))
+        .help(width.title)
+    }
+}
+
+/// Borderless square button with an accent background when selected.
+private struct ToolbarItemStyle: ButtonStyle {
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
+            .background(RoundedRectangle(cornerRadius: 5).fill(background(pressed: configuration.isPressed)))
+    }
+
+    private func background(pressed: Bool) -> Color {
+        if isSelected { return .accentColor }
+        return pressed ? Color.primary.opacity(0.15) : .clear
+    }
+}
+
+private extension PaletteColor {
+    var title: String {
+        switch self {
+        case .red: return "Red"
+        case .orange: return "Orange"
+        case .yellow: return "Yellow"
+        case .green: return "Green"
+        case .blue: return "Blue"
+        case .black: return "Black"
+        }
+    }
+}
+
+private extension StrokeWidth {
+    var title: String {
+        switch self {
+        case .thin: return "Thin"
+        case .medium: return "Medium"
+        case .thick: return "Thick"
+        }
+    }
+}

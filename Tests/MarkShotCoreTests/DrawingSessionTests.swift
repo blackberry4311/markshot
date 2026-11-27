@@ -13,6 +13,12 @@ struct DrawingSessionTests {
         #expect(String(Tool.allCases.map(\.shortcut)) == "valrotcnhbk")
         #expect(Set(Tool.allCases.map(\.shortcut)).count == 11)
         #expect(Set(Tool.allCases.map(\.symbolName)).count == 11)
+        for tool in Tool.allCases {
+            #expect(Tool(shortcut: tool.shortcut) == tool)
+            #expect(Tool(shortcut: Character(tool.shortcut.uppercased())) == tool)
+        }
+        #expect(Tool(shortcut: "x") == nil)
+        #expect(Tool(shortcut: "1") == nil)
     }
 
     @Test func rectDragNormalizes() {

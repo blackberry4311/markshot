@@ -110,4 +110,23 @@ import Testing
             .resized(.tail, to: CGPoint(x: 7, y: 7))
         #expect(c.kind == .callout(box: CGRect(x: 0, y: 0, width: 10, height: 10), tail: CGPoint(x: 7, y: 7), string: "s"))
     }
+
+    @Test func handleAtPicksCornerWithinTolerance() {
+        let a = ann(.rect(CGRect(x: 10, y: 10, width: 40, height: 40)))
+        #expect(a.handle(at: CGPoint(x: 52, y: 48), tolerance: 3, scale: 1) == .bottomRight)
+        #expect(a.handle(at: CGPoint(x: 10, y: 10), tolerance: 3, scale: 1) == .topLeft)
+        #expect(a.handle(at: CGPoint(x: 30, y: 30), tolerance: 3, scale: 1) == nil)
+        #expect(a.handle(at: CGPoint(x: 54, y: 50), tolerance: 3, scale: 1) == nil)
+    }
+
+    @Test func handleAtPrefersNearestWhenOverlapping() {
+        let a = ann(.line(start: .zero, end: CGPoint(x: 4, y: 0)))
+        #expect(a.handle(at: CGPoint(x: 3, y: 0), tolerance: 6, scale: 1) == .end)
+        #expect(a.handle(at: CGPoint(x: 1, y: 0), tolerance: 6, scale: 1) == .start)
+    }
+
+    @Test func handleAtNoneForStep() {
+        let a = ann(.step(center: CGPoint(x: 20, y: 20), number: 1))
+        #expect(a.handle(at: CGPoint(x: 20, y: 20), tolerance: 10, scale: 1) == nil)
+    }
 }

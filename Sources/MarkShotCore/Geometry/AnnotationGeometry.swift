@@ -51,6 +51,14 @@ extension Annotation {
         }
     }
 
+    /// The handle within `tolerance` (per axis) of `p`, nearest first; nil if none.
+    public func handle(at p: CGPoint, tolerance: CGFloat, scale: CGFloat) -> Handle? {
+        handles(scale: scale)
+            .filter { abs($0.value.x - p.x) <= tolerance && abs($0.value.y - p.y) <= tolerance }
+            .min { hypot($0.value.x - p.x, $0.value.y - p.y) < hypot($1.value.x - p.x, $1.value.y - p.y) }?
+            .key
+    }
+
     public func moved(by d: CGVector) -> Annotation {
         func m(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x + d.dx, y: p.y + d.dy) }
         func m(_ r: CGRect) -> CGRect { r.offsetBy(dx: d.dx, dy: d.dy) }

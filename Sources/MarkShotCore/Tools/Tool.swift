@@ -17,6 +17,12 @@ public enum Tool: CaseIterable, Sendable {
         }
     }
 
+    /// The tool whose single-letter shortcut is `key` (case-insensitive).
+    public init?(shortcut key: Character) {
+        guard let tool = Tool.allCases.first(where: { $0.shortcut == Character(key.lowercased()) }) else { return nil }
+        self = tool
+    }
+
     public var symbolName: String {
         switch self {
         case .select: return "cursorarrow"
