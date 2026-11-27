@@ -44,3 +44,23 @@ enum TestImage {
         return (data[offset], data[offset + 1], data[offset + 2], data[offset + 3])
     }
 }
+
+extension TestImage {
+    typealias RGBA = (r: UInt8, g: UInt8, b: UInt8, a: UInt8)
+
+    /// Bulk read: result[y][x], y top-down.
+    static func pixels(_ image: CGImage) -> [[RGBA]] {
+        let w = image.width, h = image.height
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let data = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<h).map { y in
+            (0..<w).map { x in
+                let o = y * ctx.bytesPerRow + x * 4
+                return (data[o], data[o + 1], data[o + 2], data[o + 3])
+            }
+        }
+    }
+}

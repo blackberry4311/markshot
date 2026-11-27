@@ -130,23 +130,9 @@ extension Annotation {
         return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
     }
 
-    /// Measures multi-line text with CoreText in the bold system font. Empty text gets a one-line, narrow box.
+    /// Measures multi-line text; layout is shared with the renderer via `TextLayout`.
     static func textSize(_ string: String, fontSize: CGFloat) -> CGSize {
-        let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, fontSize, nil)
-            ?? CTFontCreateWithName("Helvetica-Bold" as CFString, fontSize, nil)
-        let attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
-        let lines = string.components(separatedBy: "\n")
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-        // Per-line height comes from font metrics so empty lines still occupy a full line.
-        let lineHeight = CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)
-        for line in lines {
-            let ctLine = CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attrs))
-            width = max(width, CGFloat(CTLineGetTypographicBounds(ctLine, nil, nil, nil)))
-            height += lineHeight
-        }
-        if string.isEmpty { width = fontSize / 2 }
-        return CGSize(width: width, height: height)
+        TextLayout(string, fontSize: fontSize).size
     }
 }
 
