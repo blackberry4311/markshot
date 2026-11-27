@@ -5,9 +5,15 @@ import Testing
 struct DrawingSessionTests {
     let size = CGSize(width: 400, height: 300)
 
-    func session(_ tool: Tool, start: CGPoint, scale: CGFloat = 1, step: Int = 1, image: CGSize? = nil) -> DrawingSession {
-        DrawingSession(tool: tool, style: .default, start: start, imageSize: image ?? size, scale: scale, nextStepNumber: step)
+    func session(_ tool: Tool, start: CGPoint, scale: CGFloat = 1, step: Int = 1, image: CGSize? = nil,
+                 bounds: CGRect? = nil) -> DrawingSession {
+        DrawingSession(tool: tool, style: .default, start: start, imageSize: image ?? size, bounds: bounds, scale: scale,
+                       nextStepNumber: step)
     }
+
+    /// A 1000×1000 image cropped to 100–500 on both axes.
+    let bigImage = CGSize(width: 1000, height: 1000)
+    let crop = CGRect(x: 100, y: 100, width: 400, height: 400)
 
     @Test func shortcutsMatchSpec() {
         #expect(String(Tool.allCases.map(\.shortcut)) == "valrotcnhbk")
@@ -63,6 +69,16 @@ struct DrawingSessionTests {
         #expect(m.finish()?.kind == .rect(CGRect(x: 40, y: 90, width: 10, height: 10)))
     }
 
+    // The canvas clamps the drag point to the crop; the square must use the crop edge, not the image edge.
+    @Test func shiftSquareStaysInsideCrop() {
+        var r = session(.rect, start: CGPoint(x: 450, y: 300), image: bigImage, bounds: crop)
+        r.drag(to: CGPoint(x: 500, y: 420), constrained: true)
+        #expect(r.finish()?.kind == .rect(CGRect(x: 450, y: 300, width: 50, height: 50)))
+        var e = session(.ellipse, start: CGPoint(x: 120, y: 450), image: bigImage, bounds: crop)
+        e.drag(to: CGPoint(x: 100, y: 500), constrained: true)
+        #expect(e.finish()?.kind == .ellipse(CGRect(x: 100, y: 450, width: 20, height: 20)))
+    }
+
     @Test func shiftSnapsArrow() {
         var s = session(.arrow, start: .zero)
         s.drag(to: CGPoint(x: 100, y: 90), constrained: true)
@@ -111,6 +127,20 @@ struct DrawingSessionTests {
         var s = session(.callout, start: CGPoint(x: 50, y: 20), image: CGSize(width: 100, height: 40))
         s.drag(to: CGPoint(x: 51, y: 21), constrained: false)
         #expect(s.finish()?.kind == .callout(box: CGRect(x: 0, y: 0, width: 100, height: 40), tail: CGPoint(x: 25, y: 0), string: ""))
+    }
+
+    // A click near the crop's corner: the default box (and its tail) stay inside the crop, not just the image.
+    @Test func calloutDefaultBoxInsideCrop() {
+        var s = session(.callout, start: CGPoint(x: 480, y: 480), image: bigImage, bounds: crop)
+        s.drag(to: CGPoint(x: 481, y: 481), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 340, y: 440, width: 160, height: 60), tail: CGPoint(x: 380, y: 400), string: ""))
+    }
+
+    @Test func calloutDefaultBoxShrinksToSmallCrop() {
+        let small = CGRect(x: 200, y: 200, width: 100, height: 40)
+        var s = session(.callout, start: CGPoint(x: 250, y: 220), image: bigImage, bounds: small)
+        s.drag(to: CGPoint(x: 251, y: 221), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: small, tail: CGPoint(x: 225, y: 200), string: ""))
     }
 
     @Test func calloutDraggedBox() {

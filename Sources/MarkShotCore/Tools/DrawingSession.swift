@@ -9,17 +9,23 @@ public struct DrawingSession {
     private let style: AnnotationStyle
     private let start: CGPoint
     private let imageSize: CGSize
+    /// The part of the image the user can see and draw in (the applied crop), in image pixels.
+    private let bounds: CGRect
     private let scale: CGFloat
     private let nextStepNumber: Int
     private let id = UUID()
     private var current: CGPoint
     private var constrained = false
 
-    public init(tool: Tool, style: AnnotationStyle, start: CGPoint, imageSize: CGSize, scale: CGFloat, nextStepNumber: Int) {
+    /// `bounds` is the visible part of the image (the applied crop); nil means the whole image. While the
+    /// crop tool is active the canvas shows the whole image, so it passes the whole image there.
+    public init(tool: Tool, style: AnnotationStyle, start: CGPoint, imageSize: CGSize, bounds: CGRect? = nil,
+                scale: CGFloat, nextStepNumber: Int) {
         self.tool = tool
         self.style = style
         self.start = start
         self.imageSize = imageSize
+        self.bounds = bounds ?? CGRect(origin: .zero, size: imageSize)
         self.scale = scale
         self.nextStepNumber = nextStepNumber
         self.current = start
@@ -30,24 +36,28 @@ public struct DrawingSession {
         self.constrained = constrained
     }
 
-    /// Normalized rect from start to the current point, clamped to the image bounds. When constrained for
-    /// rect/ellipse it is a square: the side is the larger drag dimension, capped at the room left to the
-    /// image edge in the drag direction on each axis, so it stays square at the edge.
+    /// `bounds` limited to the image, so a shape never leaves the image even if `bounds` were wider.
+    private var area: CGRect { bounds.intersection(CGRect(origin: .zero, size: imageSize)) }
+
+    /// Normalized rect from start to the current point, clamped to `bounds` (the visible crop) and the image.
+    /// When constrained for rect/ellipse it is a square: the side is the larger drag dimension, capped at the
+    /// room left to the visible edge in the drag direction on each axis, so it stays square at the edge.
     public var currentRect: CGRect {
         var end = current
         if constrained, tool == .rect || tool == .ellipse {
             let dx = current.x - start.x, dy = current.y - start.y
-            let roomX = dx < 0 ? start.x : imageSize.width - start.x
-            let roomY = dy < 0 ? start.y : imageSize.height - start.y
+            let roomX = dx < 0 ? start.x - area.minX : area.maxX - start.x
+            let roomY = dy < 0 ? start.y - area.minY : area.maxY - start.y
             let side = min(max(abs(dx), abs(dy)), max(0, roomX), max(0, roomY))
             end = CGPoint(x: start.x + (dx < 0 ? -side : side), y: start.y + (dy < 0 ? -side : side))
         }
         let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
                           width: abs(end.x - start.x), height: abs(end.y - start.y))
-        return rect.intersection(CGRect(origin: .zero, size: imageSize))
+        return rect.intersection(area)
     }
 
-    /// The crop this drag describes: `currentRect` snapped outward to whole pixels. Nil ("no crop") when
+    /// The crop this drag describes: `currentRect` snapped outward to whole pixels. The canvas shows (and
+    /// passes as `bounds`) the whole image while the crop tool is active. Nil ("no crop") when
     /// the drag missed the image, is narrower than `minimumDragSize` on either axis, or covers the whole image.
     public var cropRect: CGRect? {
         let r = currentRect
@@ -112,17 +122,18 @@ public struct DrawingSession {
         CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + 40 * scale)
     }
 
-    /// The callout a click creates: a 160×60 pt box at the click, moved (and, on an image smaller than it,
-    /// shrunk) to lie fully inside the image. The tail hangs below the box, or above it when below would leave
-    /// the image, and is then clamped to the image.
+    /// The callout a click creates: a 160×60 pt box at the click, moved (and, in a visible area smaller than
+    /// it, shrunk) to lie fully inside `bounds` (the visible crop). The tail hangs below the box, or above it
+    /// when below would leave `bounds`, and is then clamped to `bounds`.
     private var defaultCallout: AnnotationKind {
-        let w = min(160 * scale, imageSize.width), h = min(60 * scale, imageSize.height)
-        let box = CGRect(x: min(max(start.x, 0), imageSize.width - w),
-                         y: min(max(start.y, 0), imageSize.height - h), width: w, height: h)
+        let a = area
+        let w = min(160 * scale, a.width), h = min(60 * scale, a.height)
+        let box = CGRect(x: min(max(start.x, a.minX), a.maxX - w),
+                         y: min(max(start.y, a.minY), a.maxY - h), width: w, height: h)
         var tail = Self.tail(below: box, scale: scale)
-        if tail.y > imageSize.height { tail.y = box.minY - 40 * scale }
-        tail.x = min(max(tail.x, 0), imageSize.width)
-        tail.y = min(max(tail.y, 0), imageSize.height)
+        if tail.y > a.maxY { tail.y = box.minY - 40 * scale }
+        tail.x = min(max(tail.x, a.minX), a.maxX)
+        tail.y = min(max(tail.y, a.minY), a.maxY)
         return .callout(box: box, tail: tail, string: "")
     }
 

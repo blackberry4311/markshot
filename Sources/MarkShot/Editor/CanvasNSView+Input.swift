@@ -31,12 +31,13 @@ extension CanvasNSView {
         case .crop:
             let doc = state.document
             gesture = .cropping(DrawingSession(tool: .crop, style: state.styles.style(for: .crop), start: clampedToVisible(p),
-                                               imageSize: doc.imageSize, scale: doc.scale, nextStepNumber: 1))
+                                               imageSize: doc.imageSize, bounds: visibleBounds, scale: doc.scale,
+                                               nextStepNumber: 1))
         default:
             let doc = state.document
             guard visibleBounds.contains(p) else { return }
             gesture = .drawing(DrawingSession(tool: state.tool, style: state.styles.style(for: state.tool), start: p,
-                                              imageSize: doc.imageSize, scale: doc.scale,
+                                              imageSize: doc.imageSize, bounds: visibleBounds, scale: doc.scale,
                                               nextStepNumber: doc.nextStepNumber()))
         }
     }
