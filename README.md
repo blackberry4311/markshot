@@ -149,6 +149,7 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 
 ## TODO
 
+- [ ] **Free draw (pen) tool.** Pick a pen in the toolbar and draw freehand strokes on the image, in the current colour and width; strokes can be selected, moved, deleted and undone like other shapes.
 - [ ] **Full-screen capture on every display**, not just the main one.
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
@@ -156,7 +157,6 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Exact capture time in file names.** Auto-saved and shared files use the time the editor opened, which can be a second after the shot.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
 - [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
-- [ ] **One file when a thumbnail is dropped into the screenshot folder.** With auto-save on, dragging a thumbnail onto the Desktop (the default screenshot folder) leaves two files: the dropped copy and the auto-saved ` (2)`. Treat a drop into that folder as the save.
 - [ ] **Recover a discarded thumbnail.** With auto-save off, an ignored thumbnail is thrown away; a short "Undo" (or a recent-captures list in the menu bar) would make that safe.
 - [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–163 for v0.6–v0.8 and the ⌘Q change have not been checked by hand yet).
 
