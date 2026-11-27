@@ -102,6 +102,13 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         state.undoManager
     }
 
+    /// The single close gate for every route (⌘W, title-bar button, File ▸ Close): an open text edit is
+    /// committed to the document first, so nothing typed is lost before any unsaved-changes check.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        canvas.commitTextEdit()
+        return true
+    }
+
     func windowWillClose(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification,
                                                   object: scrollView.contentView)
