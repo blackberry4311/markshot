@@ -1,6 +1,6 @@
 # MarkShot — Manual test checklist
 
-None of this has been run yet: the build agents had no screen and no Screen Recording permission. Core logic is covered by 162 automated tests (`swift test`).
+None of this has been run yet: the build agents had no screen and no Screen Recording permission. Core logic is covered by 250 automated tests (`swift test`).
 
 **Before you start:** sign in to Xcode (Xcode → Settings → Accounts) so an Apple Development certificate exists; otherwise the app is signed ad-hoc and every rebuild can make Screen Recording look revoked. If that happens: `tccutil reset ScreenCapture black.markshot.Markshot`, then capture again and re-grant.
 
@@ -239,3 +239,17 @@ Use a Retina display, plus a 1× display where noted.
 161. With only Settings open, ⌘Q closes Settings and MarkShot stays running. While a shortcut recorder is listening, ⌘Q is recorded as a shortcut instead of closing.
 162. ⌥⌘Q in an editor (and MarkShot → Quit MarkShot) quits the app, with the same save/prompt handling as the menu bar Quit. The **Quit MarkShot** button in Settings quits too.
 163. Log out (or restart) with an edited editor open: macOS's quit still goes through the usual prompt or auto-save, as before.
+
+## v0.9
+
+164. Open the editor and press P: the Pen button in the toolbar is selected (pencil tip icon, tooltip "Pen (P)") and the cursor over the image is a crosshair. Click Select (V) and back to Pen with the button: same result.
+165. With the pen, drag a slow scribble, then a fast one: the stroke follows the mouse smoothly while you drag, and the stroke you get on release looks the same as the preview (no jump, no visible corners).
+166. Click once with the pen without moving: a dot appears in the current colour and width, selected.
+167. Pick another colour and width, then draw: the new stroke uses them. The other tools' colours and widths are unchanged, and the pen remembers its own.
+168. Start a stroke inside the image and drag it past the edge of the image (and, with a crop applied, past the crop edge): the stroke stays inside the visible area and follows the edge. Starting a stroke outside the image draws nothing.
+169. Select tool: click right on a stroke: it is selected, with a dashed outline around its bounds and no resize handles. Click inside the outline but away from the ink (e.g. in the hollow of a big loop): nothing is selected.
+170. Drag a selected stroke: it moves with the mouse and can't be pushed fully off the image. Press ⌫: it is deleted.
+171. With a stroke selected, pick another colour and another width: it changes, as one undo step each. Double-click a stroke in Select: nothing special happens (no text editor).
+172. ⌘Z after drawing a long scribble removes the whole stroke in one step (menu shows "Undo Add Pen"); ⇧⌘Z brings it back. The same for moving, recolouring and deleting a stroke.
+173. Draw strokes over a busy part of a screenshot, then Copy, Save, Share and close with auto-save on (and open the capture from the floating thumbnail): the strokes appear with their soft shadow in each result, matching the editor.
+174. Hold the mouse down and scribble for 10 seconds or more: the editor stays responsive, the stroke keeps following the mouse, and the result is still smooth.

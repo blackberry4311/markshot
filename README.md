@@ -91,14 +91,15 @@ The **Share** button in the editor toolbar (after Save) opens the standard macOS
 
 | Tool | Key | | Tool | Key |
 |---|---|---|---|---|
-| Select | V | | Callout | C |
-| Arrow | A | | Step (1, 2, 3…) | N |
-| Line | L | | Highlight | H |
+| Select | V | | Text | T |
+| Arrow | A | | Callout | C |
+| Line | L | | Step (1, 2, 3…) | N |
+| Pen | P | | Highlight | H |
 | Rectangle | R | | Pixelate | B |
 | Ellipse | O | | Crop | K (Enter applies, ⌫ then Enter removes) |
-| Text | T | | | |
 
 - Hold **Shift** to make squares and circles, or to snap lines and arrows to 45°.
+- The pen draws freehand; each stroke is one shape you can select, move, recolour or delete.
 - The highlighter has its own colour, yellow by default. All other tools share one colour.
 
 ### Editor shortcuts
@@ -140,7 +141,7 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.8). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.9). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
@@ -149,7 +150,6 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 
 ## TODO
 
-- [ ] **Free draw (pen) tool.** Pick a pen in the toolbar and draw freehand strokes on the image, in the current colour and width; strokes can be selected, moved, deleted and undone like other shapes.
 - [ ] **Full-screen capture on every display**, not just the main one.
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
@@ -158,7 +158,7 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
 - [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
 - [ ] **Recover a discarded thumbnail.** With auto-save off, an ignored thumbnail is thrown away; a short "Undo" (or a recent-captures list in the menu bar) would make that safe.
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–163 for v0.6–v0.8 and the ⌘Q change have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–174 for v0.6–v0.9 and the ⌘Q change have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -167,4 +167,5 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Auto-save on close to the macOS screenshot folder, and a Share button (v0.7).
 - [x] Floating thumbnail after a capture: click to annotate, ignore or swipe away to save or discard by the auto-save setting (v0.8).
 - [x] Drag the floating thumbnail into another app, and a right-click menu on it (Open in Editor, Copy, Save…, Share…, Delete) (v0.8).
+- [x] Free draw (pen) tool (v0.9).
 - [x] ⌘Q closes MarkShot's windows and keeps it in the menu bar; ⌥⌘Q, the menu bar Quit or the Settings button really quit.
