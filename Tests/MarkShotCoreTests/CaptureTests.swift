@@ -16,10 +16,10 @@ private final class FakeRunner: ProcessRunning, @unchecked Sendable {
         self.writesFile = writesFile
     }
 
-    var calls: [(URL, [String])] { lock.lock(); defer { lock.unlock() }; return _calls }
+    var calls: [(URL, [String])] { lock.withLock { _calls } }
 
     func run(_ executable: URL, _ arguments: [String]) async throws -> Int32 {
-        lock.lock(); _calls.append((executable, arguments)); lock.unlock()
+        lock.withLock { _calls.append((executable, arguments)) }
         if writesFile, let path = arguments.last {
             try Exporter.pngData(TestImage.solid(width: 1, height: 1, r: 1, g: 2, b: 3), dpi: 72)
                 .write(to: URL(fileURLWithPath: path))
