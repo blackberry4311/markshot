@@ -78,6 +78,14 @@ struct SettingsView: View {
                      ? "If you ignore it, it’s saved to \(screenshotFolderName)."
                      : "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it.")
             }
+
+            Divider()
+
+            HStack {
+                note("⌘Q closes MarkShot’s windows and keeps it in the menu bar. To quit, use this button, ⌥⌘Q, or the menu bar icon.")
+                Spacer()
+                Button("Quit MarkShot") { NSApp.terminate(nil) }
+            }
         }
         .padding(20)
         .frame(width: 480, alignment: .leading)

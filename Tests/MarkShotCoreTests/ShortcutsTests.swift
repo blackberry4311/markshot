@@ -49,7 +49,8 @@ import Testing
         #expect(Shortcuts.command(matching: "v", modifiers: .command) == .paste)
         #expect(Shortcuts.command(matching: "a", modifiers: .command) == .selectAll)
         #expect(Shortcuts.command(matching: "o", modifiers: .command) == .open)
-        #expect(Shortcuts.command(matching: "q", modifiers: .command) == .quit)
+        #expect(Shortcuts.command(matching: "q", modifiers: .command) == .closeAllWindows)
+        #expect(Shortcuts.command(matching: "q", modifiers: [.command, .option]) == .quit)
         #expect(Shortcuts.command(matching: "s", modifiers: [.command, .control]) == nil)
         #expect(Shortcuts.command(matching: nil, modifiers: .command) == nil)
     }
@@ -57,5 +58,11 @@ import Testing
     @Test func settingsIsCommandComma() {
         #expect(Shortcuts.menuChord(for: .settings) == KeyChord(key: ",", modifiers: .command))
         #expect(Shortcuts.command(matching: ",", modifiers: .command) == .settings)
+    }
+
+    @Test func commandQClosesWindowsAndOptionCommandQQuits() {
+        #expect(Shortcuts.menuChord(for: .closeAllWindows) == KeyChord(key: "q", modifiers: .command))
+        #expect(Shortcuts.menuChord(for: .quit) == KeyChord(key: "q", modifiers: [.command, .option]))
+        #expect(Shortcuts.command(matching: "q", modifiers: [.command, .shift]) == nil)
     }
 }

@@ -24,6 +24,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// Closes the window if it is open (Close All Windows, ⌘Q). `windowWillClose` does the rest.
+    func close() {
+        guard isOpen else { return }
+        window?.close()
+    }
+
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(rootView: SettingsView(settings: .shared))
         hosting.sizingOptions = .preferredContentSize

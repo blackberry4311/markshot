@@ -231,3 +231,11 @@ Use a Retina display, plus a 1× display where noted.
 156. Menu → Share…: the share picker opens at the thumbnail; it doesn't time out while the picker is open. Choose Notes (or AirDrop): the image is shared and the thumbnail goes away (saved or discarded per the setting). Again, choose Mail (or AirDrop) and cancel its own sheet: the thumbnail stays and times out 5 seconds later, and focus returns to the app you were in. Again and close the picker without a choice: it stays and times out 5 seconds later, and focus returns to the app you were in. Again, and while the picker is open click into another app: that app keeps focus, and the thumbnail stays and times out 5 seconds later.
 157. Menu → Delete, with auto-save on: the thumbnail goes away and nothing is written to the screenshot folder; no `markshot-*.png` for it remains in `$TMPDIR`.
 158. Editor Share button (regression after the share-file refactor): the picker still offers the annotated PNG named after the capture time.
+
+## ⌘Q closes windows
+
+159. Open two editors (one with an annotation) and Settings, then press ⌘Q in an editor: Settings closes, the clean editor closes, the edited one shows its unsaved-changes sheet (or, with auto-save on, saves and closes). MarkShot stays in the menu bar and the global capture shortcut still works.
+160. In that sheet choose Cancel: that editor stays open; the others are closed. Press ⌘Q again and choose Discard: it closes.
+161. With only Settings open, ⌘Q closes Settings and MarkShot stays running. While a shortcut recorder is listening, ⌘Q is recorded as a shortcut instead of closing.
+162. ⌥⌘Q in an editor (and MarkShot → Quit MarkShot) quits the app, with the same save/prompt handling as the menu bar Quit. The **Quit MarkShot** button in Settings quits too.
+163. Log out (or restart) with an edited editor open: macOS's quit still goes through the usual prompt or auto-save, as before.

@@ -355,6 +355,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         switch command {
         case .settings:
             ShortcutAction("Settings…", #selector(SettingsResponder.showSettings(_:)))
+        case .closeAllWindows:
+            ShortcutAction("Close All Windows", #selector(CloseAllWindowsResponder.closeAllWindows(_:)))
         case .quit:
             ShortcutAction("Quit MarkShot", #selector(NSApplication.terminate(_:)))
         case .open:
@@ -552,6 +554,12 @@ struct ShortcutAction {
 /// The app-level Settings… action; like Open Image…, its main-menu item targets the coordinator explicitly.
 @MainActor @objc protocol SettingsResponder {
     func showSettings(_ sender: Any?)
+}
+
+/// The app-level Close All Windows action (⌘Q). MarkShot is a menu bar app, so ⌘Q closes its windows and keeps
+/// it running; like Settings…, its main-menu item targets the coordinator explicitly.
+@MainActor @objc protocol CloseAllWindowsResponder {
+    func closeAllWindows(_ sender: Any?)
 }
 
 private extension KeyModifiers {

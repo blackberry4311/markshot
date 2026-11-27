@@ -43,7 +43,7 @@ Click the camera icon in the menu bar:
 | Capture Full Screen | none by default (configurable in Settings) |
 | Open Image… | ⌘O |
 | Settings… | ⌘, |
-| Quit | |
+| Quit | ⌥⌘Q while a MarkShot window is open |
 
 Each capture shows a [floating thumbnail](#floating-thumbnail); click it to open the editor. With **Show floating thumbnail after a capture** off in Settings, each capture opens an editor window straight away.
 
@@ -112,6 +112,8 @@ The **Share** button in the editor toolbar (after Save) opens the standard macOS
 | Zoom in / out / fit | ⌘+ / ⌘− / ⌘0 |
 | Delete selection | ⌫ |
 | Close | ⌘W (asks first if there are changes you haven't copied or saved; saves instead when **Save screenshots when closing the editor** is on) |
+| Close all MarkShot windows (keeps MarkShot in the menu bar) | ⌘Q |
+| Quit MarkShot | ⌥⌘Q, the menu bar icon → Quit, or **Quit MarkShot** in Settings |
 
 ## Signing
 

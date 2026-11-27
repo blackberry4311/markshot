@@ -4,7 +4,7 @@ import MarkShotCore
 
 /// Owns the capture flow and the open editors for the app's lifetime.
 @MainActor
-final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
+final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, CloseAllWindowsResponder {
     static let shared = AppCoordinator()
 
     private let capturer = ScreenCapturer()
@@ -91,6 +91,14 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
     /// Settings… (⌘,) in the main menu; the item targets the coordinator explicitly (see `menuItem`).
     @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.show() }
 
+    /// Close All Windows (⌘Q): closes Settings and asks every editor to close through its normal close gate
+    /// (the unsaved-changes sheet, or auto-save when that's on). An editor whose sheet the user cancels stays
+    /// open. MarkShot keeps running in the menu bar; Quit MarkShot (⌥⌘Q, or the menu bar icon) really quits.
+    @objc func closeAllWindows(_ sender: Any?) {
+        SettingsWindowController.shared.close()
+        for editor in editors { editor.window?.performClose(nil) }
+    }
+
     // MARK: - Activation policy
 
     /// The one place that decides the activation policy: `.regular` (Dock icon, main menu, can take focus)
@@ -144,6 +152,7 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
 
         let app = menu("MarkShot", [.settings])
         app.addItem(.separator())
+        app.addItem(menuItem(.closeAllWindows))
         app.addItem(menuItem(.quit))
         add(app, to: main)
 
@@ -177,8 +186,9 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
             item.keyEquivalent = chord.key
             item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)
         }
-        // Open Image… and Settings… are handled by no window, so they are not left to the responder chain.
-        if command == .open || command == .settings { item.target = self }
+        // Open Image…, Settings… and Close All Windows are handled by no window, so they are not left to the
+        // responder chain.
+        if command == .open || command == .settings || command == .closeAllWindows { item.target = self }
         return item
     }
 

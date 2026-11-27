@@ -1,6 +1,6 @@
 /// A command reachable by a keyboard shortcut, in the main menu, the editor window, or both.
 public enum ShortcutCommand: String, CaseIterable, Sendable {
-    case settings, quit, open, close, save
+    case settings, closeAllWindows, quit, open, close, save
     case undo, redo, cut, copy, copyOneX, paste, selectAll
     case zoomIn, zoomOut, zoomToFit
 }
@@ -25,7 +25,9 @@ public struct Shortcut: Equatable, Sendable {
 public enum Shortcuts {
     public static let all: [Shortcut] = [
         Shortcut(.settings, KeyChord(key: ",", modifiers: .command)),
-        Shortcut(.quit, KeyChord(key: "q", modifiers: .command)),
+        // MarkShot lives in the menu bar: ⌘Q closes its windows and keeps it running; ⌥⌘Q really quits.
+        Shortcut(.closeAllWindows, KeyChord(key: "q", modifiers: .command)),
+        Shortcut(.quit, KeyChord(key: "q", modifiers: [.command, .option])),
         Shortcut(.open, KeyChord(key: "o", modifiers: .command)),
         Shortcut(.close, KeyChord(key: "w", modifiers: .command)),
         Shortcut(.save, KeyChord(key: "s", modifiers: .command)),
