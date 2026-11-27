@@ -1,0 +1,134 @@
+import AppKit
+import Carbon.HIToolbox
+import UniformTypeIdentifiers
+import MarkShotCore
+
+/// Owns the capture flow, the open editors and the global hotkey for the app's lifetime.
+@MainActor
+final class AppCoordinator: NSObject {
+    static let shared = AppCoordinator()
+
+    private let capturer = ScreenCapturer()
+    private var editors: [EditorWindowController] = []
+    private var hotkey: GlobalHotkey?
+    private var isCapturing = false
+
+    private override init() {
+        super.init()
+        hotkey = GlobalHotkey(keyCode: UInt32(kVK_ANSI_4), modifiers: UInt32(controlKey | shiftKey)) { [weak self] in
+            self?.capture(.region)
+        }
+    }
+
+    // MARK: - Capture and open
+
+    func capture(_ mode: CaptureMode) {
+        guard !isCapturing, ScreenRecordingPermission.ensure() else { return }
+        isCapturing = true
+        Task {
+            defer { isCapturing = false }
+            do {
+                guard let url = try await capturer.capture(mode) else { return }  // cancelled
+                let fallbackScale = NSScreen.main?.backingScaleFactor ?? 2
+                try openEditor(url: url, fallbackScale: fallbackScale, captureURL: url)
+            } catch {
+                showError("Couldn’t capture the screen", error)
+            }
+        }
+    }
+
+    @objc func openImage() {
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try openEditor(url: url, fallbackScale: 1, captureURL: nil)
+        } catch {
+            showError("Couldn’t open the image", error)
+        }
+    }
+
+    private func openEditor(url: URL, fallbackScale: CGFloat, captureURL: URL?) throws {
+        let loaded = try ImageLoader.load(url, fallbackScale: fallbackScale)
+        let state = EditorState(document: MarkupDocument(image: loaded.image, scale: loaded.scale))
+        let editor = EditorWindowController(state: state)
+        editor.captureURL = captureURL
+        if captureURL == nil { editor.window?.title = url.lastPathComponent }
+
+        if editors.isEmpty {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.mainMenu = makeMainMenu()
+        }
+        editors.append(editor)
+        NSApp.activate()
+        editor.showWindow(nil)
+        editor.window?.makeKeyAndOrderFront(nil)
+    }
+
+    func editorDidClose(_ c: EditorWindowController) {
+        editors.removeAll { $0 === c }
+        if editors.isEmpty { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    private func showError(_ title: String, _ error: Error) {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        switch error {
+        case CaptureError.failed(let code):
+            alert.informativeText = "screencapture exited with code \(code)."
+        case ImageLoadError.unreadable(let url):
+            alert.informativeText = "“\(url.lastPathComponent)” isn’t a readable image."
+        default:
+            alert.informativeText = error.localizedDescription
+        }
+        alert.runModal()
+    }
+
+    // MARK: - Main menu (shown only while the app is .regular)
+
+    /// Minimal main menu; nil-targeted items go through the responder chain (window, then its controller).
+    private func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+
+        let app = NSMenu(title: "MarkShot")
+        app.addItem(withTitle: "Quit MarkShot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        add(app, to: main)
+
+        let file = NSMenu(title: "File")
+        file.addItem(withTitle: "Open Image…", action: #selector(openImage), keyEquivalent: "o").target = self
+        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        add(file, to: main)
+
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Delete", action: #selector(NSText.delete(_:)), keyEquivalent: "")
+        add(edit, to: main)
+
+        let view = NSMenu(title: "View")
+        view.addItem(withTitle: "Zoom In", action: #selector(EditorWindowController.zoomIn(_:)), keyEquivalent: "+")
+        // ⌘= (unshifted) also zooms in, as in most Mac apps.
+        let zoomInAlt = view.addItem(withTitle: "Zoom In", action: #selector(EditorWindowController.zoomIn(_:)),
+                                     keyEquivalent: "=")
+        zoomInAlt.isHidden = true
+        zoomInAlt.allowsKeyEquivalentWhenHidden = true
+        view.addItem(withTitle: "Zoom Out", action: #selector(EditorWindowController.zoomOut(_:)), keyEquivalent: "-")
+        view.addItem(withTitle: "Zoom to Fit", action: #selector(EditorWindowController.zoomToFit(_:)),
+                     keyEquivalent: "0")
+        add(view, to: main)
+
+        return main
+    }
+
+    private func add(_ submenu: NSMenu, to main: NSMenu) {
+        let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        main.addItem(item)
+    }
+}

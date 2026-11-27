@@ -49,14 +49,22 @@ public enum AnnotationRenderer {
             ctx.restoreGState()
         default:
             ctx.saveGState()
-            // Shadow offset ignores the CTM; the bitmap base space is y-up, so "down" is negative.
-            ctx.setShadow(offset: CGSize(width: 0, height: -scale), blur: 3 * scale,
-                          color: CGColor(gray: 0, alpha: 0.35))
+            let shadow = shadowGeometry(scale: scale, in: ctx)
+            ctx.setShadow(offset: shadow.offset, blur: shadow.blur, color: CGColor(gray: 0, alpha: 0.35))
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             drawShape(a.kind, style: a.style, color: color, lineWidth: lineWidth, scale: scale, in: ctx)
             ctx.endTransparencyLayer()
             ctx.restoreGState()
         }
+    }
+
+    /// Shadow offset and blur ignore the CTM, so map the image-space shadow (1 pt down, 3 pt blur)
+    /// through it. Correct for the y-up bitmap from `makeContext` and for a flipped, zoomed NSView.
+    private static func shadowGeometry(scale: CGFloat, in ctx: CGContext) -> (offset: CGSize, blur: CGFloat) {
+        let t = ctx.userSpaceToDeviceSpaceTransform
+        let offset = CGSize(width: 0, height: scale).applying(t)  // linear part only
+        let linearScale = sqrt(abs(t.a * t.d - t.b * t.c))
+        return (offset, 3 * scale * linearScale)
     }
 
     private static func drawShape(_ kind: AnnotationKind, style: AnnotationStyle, color: CGColor,
