@@ -78,7 +78,7 @@ public enum AnnotationRenderer {
     static func isShadowed(_ kind: AnnotationKind) -> Bool {
         switch kind {
         case .highlight, .pixelate: return false
-        case .arrow, .line, .rect, .ellipse, .text, .callout, .step: return true
+        case .arrow, .line, .rect, .ellipse, .text, .callout, .step, .stroke: return true
         }
     }
 
@@ -155,6 +155,8 @@ public enum AnnotationRenderer {
             let text = textBox(String(n), at: CGPoint(x: c.x - size.width / 2, y: c.y - size.height / 2),
                                fontSize: d * 0.55, halo: 0)
             return circle.union(text)
+        case .stroke(let points):
+            return Annotation.box(points).insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2)
         case .highlight, .pixelate:
             return nil  // not shadowed (see `isShadowed`)
         }
@@ -205,6 +207,13 @@ public enum AnnotationRenderer {
             let layout = TextLayout(String(n), fontSize: d * 0.55)
             ctx.setFillColor(CGColor(gray: 1, alpha: 1))
             layout.draw(at: CGPoint(x: c.x - layout.size.width / 2, y: c.y - layout.size.height / 2), in: ctx)
+        case .stroke(let points):
+            if points.count == 1, let c = points.first {
+                ctx.fillEllipse(in: CGRect(x: c.x - lineWidth / 2, y: c.y - lineWidth / 2, width: lineWidth, height: lineWidth))
+            } else {
+                ctx.addPath(StrokePath.path(points))
+                ctx.strokePath()
+            }
         case .highlight, .pixelate:
             break
         }

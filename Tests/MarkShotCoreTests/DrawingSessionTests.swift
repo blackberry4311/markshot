@@ -16,9 +16,9 @@ struct DrawingSessionTests {
     let crop = CGRect(x: 100, y: 100, width: 400, height: 400)
 
     @Test func shortcutsMatchSpec() {
-        #expect(String(Tool.allCases.map(\.shortcut)) == "valrotcnhbk")
-        #expect(Set(Tool.allCases.map(\.shortcut)).count == 11)
-        #expect(Set(Tool.allCases.map(\.symbolName)).count == 11)
+        #expect(String(Tool.allCases.map(\.shortcut)) == "valprotcnhbk")
+        #expect(Set(Tool.allCases.map(\.shortcut)).count == 12)
+        #expect(Set(Tool.allCases.map(\.symbolName)).count == 12)
         for tool in Tool.allCases {
             #expect(Tool(shortcut: tool.shortcut) == tool)
             #expect(Tool(shortcut: Character(tool.shortcut.uppercased())) == tool)
@@ -186,5 +186,44 @@ struct DrawingSessionTests {
         s.drag(to: CGPoint(x: 30, y: 20), constrained: false)
         #expect(s.preview == s.finish())
         #expect(session(.select, start: .zero).preview == nil)
+    }
+
+    // MARK: - Pen
+
+    @Test func penClickMakesDot() {
+        let s = session(.pen, start: CGPoint(x: 10, y: 10))
+        #expect(s.finish()?.kind == .stroke(points: [CGPoint(x: 10, y: 10)]))
+    }
+
+    @Test func penCollectsPoints() {
+        var s = session(.pen, start: CGPoint(x: 10, y: 10))
+        s.drag(to: CGPoint(x: 20, y: 10), constrained: false)
+        s.drag(to: CGPoint(x: 30, y: 10), constrained: false)
+        #expect(s.finish()?.kind == .stroke(points: [CGPoint(x: 10, y: 10), CGPoint(x: 20, y: 10), CGPoint(x: 30, y: 10)]))
+    }
+
+    @Test func penThinsClosePoints() {
+        var s = session(.pen, start: CGPoint(x: 10, y: 10))
+        s.drag(to: CGPoint(x: 10.3, y: 10), constrained: false)
+        s.drag(to: CGPoint(x: 10.6, y: 10), constrained: false)
+        s.drag(to: CGPoint(x: 20, y: 10), constrained: false)
+        #expect(s.finish()?.kind == .stroke(points: [CGPoint(x: 10, y: 10), CGPoint(x: 20, y: 10)]))
+        s.drag(to: CGPoint(x: 20.5, y: 10), constrained: false)
+        #expect(s.finish()?.kind == .stroke(points: [CGPoint(x: 10, y: 10), CGPoint(x: 20, y: 10), CGPoint(x: 20.5, y: 10)]))
+    }
+
+    @Test func penPointsClampedToBounds() {
+        var s = session(.pen, start: CGPoint(x: 50, y: 50), bounds: CGRect(x: 0, y: 0, width: 100, height: 100))
+        s.drag(to: CGPoint(x: 150, y: 50), constrained: false)
+        guard case .stroke(let points)? = s.finish()?.kind else { Issue.record("no stroke"); return }
+        #expect(points.last == CGPoint(x: 100, y: 50))
+    }
+
+    @Test func penUsesSharedStyle() {
+        #expect(ToolStyles().style(for: .pen) == ToolStyles().shared)
+    }
+
+    @Test func strokeKindMapsToPen() {
+        #expect(Tool(kind: .stroke(points: [.zero])) == .pen)
     }
 }

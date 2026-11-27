@@ -1,11 +1,12 @@
 public enum Tool: CaseIterable, Sendable {
-    case select, arrow, line, rect, ellipse, text, callout, step, highlight, pixelate, crop
+    case select, arrow, line, pen, rect, ellipse, text, callout, step, highlight, pixelate, crop
 
     public var shortcut: Character {
         switch self {
         case .select: return "v"
         case .arrow: return "a"
         case .line: return "l"
+        case .pen: return "p"
         case .rect: return "r"
         case .ellipse: return "o"
         case .text: return "t"
@@ -47,6 +48,7 @@ public enum Tool: CaseIterable, Sendable {
         case .text: self = .text
         case .callout: self = .callout
         case .step: self = .step
+        case .stroke: self = .pen
         }
     }
 
@@ -55,6 +57,7 @@ public enum Tool: CaseIterable, Sendable {
         case .select: return "cursorarrow"
         case .arrow: return "arrow.up.right"
         case .line: return "line.diagonal"
+        case .pen: return "pencil.tip"
         case .rect: return "rectangle"
         case .ellipse: return "circle"
         case .text: return "textformat"

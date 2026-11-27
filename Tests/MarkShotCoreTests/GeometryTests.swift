@@ -146,4 +146,35 @@ import Testing
         let visible = CGRect(x: -10, y: -10, width: 12, height: 20)  // contains start (0,0), not end (4,0)
         #expect(a.handle(at: CGPoint(x: 3, y: 0), tolerance: 6, scale: 1, within: visible) == .start)
     }
+
+    // MARK: - Stroke
+
+    private var lStroke: Annotation {
+        Annotation(kind: .stroke(points: [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 100, y: 100)]),
+                   style: AnnotationStyle(color: .red, width: .medium, fontSize: 18))
+    }
+
+    @Test func strokeHitTestFollowsPath() {
+        let a = lStroke
+        #expect(a.hitTest(CGPoint(x: 50, y: 1), tolerance: 4, scale: 1))
+        #expect(!a.hitTest(CGPoint(x: 50, y: 50), tolerance: 4, scale: 1))
+        #expect(a.hitTest(CGPoint(x: 100, y: 60), tolerance: 4, scale: 1))
+    }
+
+    @Test func strokeMovedMovesEveryPoint() {
+        let moved = lStroke.moved(by: CGVector(dx: 5, dy: -3))
+        #expect(moved.kind == .stroke(points: [CGPoint(x: 5, y: -3), CGPoint(x: 105, y: -3), CGPoint(x: 105, y: 97)]))
+    }
+
+    @Test func strokeHasNoHandles() {
+        let a = lStroke
+        #expect(a.handles(scale: 1).isEmpty)
+        #expect(a.resized(.start, to: CGPoint(x: 9, y: 9)) == a)
+    }
+
+    @Test func strokeBoundsIncludeHalfWidth() {
+        let a = lStroke
+        let half = StrokeWidth.medium.points / 2
+        #expect(a.bounds(scale: 1) == CGRect(x: -half, y: -half, width: 100 + 2 * half, height: 100 + 2 * half))
+    }
 }

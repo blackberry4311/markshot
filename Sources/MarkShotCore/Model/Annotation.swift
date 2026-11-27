@@ -11,6 +11,8 @@ public enum AnnotationKind: Equatable, Sendable {
     case text(origin: CGPoint, string: String)
     case callout(box: CGRect, tail: CGPoint, string: String)
     case step(center: CGPoint, number: Int)
+    /// A freehand pen stroke through `points` (image pixels, at least one).
+    case stroke(points: [CGPoint])
 }
 
 public struct Annotation: Identifiable, Equatable, Sendable {

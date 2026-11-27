@@ -15,6 +15,8 @@ public struct DrawingSession {
     private let nextStepNumber: Int
     private let id = UUID()
     private var current: CGPoint
+    /// Pen: the points kept so far, each at least `1 * scale` from the one before.
+    private var strokePoints: [CGPoint]
     private var constrained = false
 
     /// `bounds` is the visible part of the image (the applied crop); nil means the whole image. While the
@@ -29,9 +31,16 @@ public struct DrawingSession {
         self.scale = scale
         self.nextStepNumber = nextStepNumber
         self.current = start
+        self.strokePoints = [start]
     }
 
     public mutating func drag(to p: CGPoint, constrained: Bool) {
+        if tool == .pen {
+            let q = CGPoint(x: min(max(p.x, area.minX), area.maxX), y: min(max(p.y, area.minY), area.maxY))
+            current = q
+            if let last = strokePoints.last, hypot(q.x - last.x, q.y - last.y) >= scale { strokePoints.append(q) }
+            return
+        }
         current = p
         self.constrained = constrained
     }
@@ -91,6 +100,10 @@ public struct DrawingSession {
         switch tool {
         case .select, .crop:
             return nil
+        case .pen:
+            var points = strokePoints
+            if points.last != current { points.append(current) }
+            kind = .stroke(points: points)
         case .arrow, .line:
             let end = lineEnd
             guard abs(end.x - start.x) >= Self.minimumDragSize || abs(end.y - start.y) >= Self.minimumDragSize else { return nil }

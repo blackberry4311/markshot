@@ -12,6 +12,7 @@ extension Tool {
         case .text: return "Text"
         case .callout: return "Callout"
         case .step: return "Step"
+        case .pen: return "Pen"
         case .highlight: return "Highlight"
         case .pixelate: return "Pixelate"
         case .crop: return "Crop"

@@ -10,7 +10,7 @@ import Testing
             (.arrow(start: p, end: p), true), (.line(start: p, end: p), true), (.rect(r), true),
             (.ellipse(r), true), (.highlight(r), false), (.pixelate(r), false),
             (.text(origin: p, string: "a"), true), (.callout(box: r, tail: p, string: "a"), true),
-            (.step(center: p, number: 1), true),
+            (.step(center: p, number: 1), true), (.stroke(points: [p]), true),
         ]
         for (kind, expected) in kinds { #expect(AnnotationRenderer.isShadowed(kind) == expected) }
     }
@@ -296,5 +296,29 @@ import Testing
         #expect(abs(g1.offset.height) == 1 && abs(g1.blur - 3) < 1e-9)
         #expect(abs(g2.offset.height - g1.offset.height) < 1e-9 && abs(g2.offset.width) < 1e-9)
         #expect(abs(g2.blur - g1.blur) < 1e-9)
+    }
+
+    @Test func strokeRendersInk() {
+        var doc = MarkupDocument(image: white(), scale: 1)
+        doc.add(Annotation(kind: .stroke(points: [CGPoint(x: 10, y: 50), CGPoint(x: 50, y: 50), CGPoint(x: 90, y: 50)]),
+                           style: style(.red)))
+        let img = render(doc)
+        let on = TestImage.pixel(img, x: 50, y: 50)
+        #expect(on.r > 200 && on.g < 90)
+        let off = TestImage.pixel(img, x: 50, y: 90)
+        #expect(off.r == 255 && off.g == 255 && off.b == 255)
+    }
+
+    @Test func strokeDotRendersInk() {
+        var doc = MarkupDocument(image: white(), scale: 1)
+        doc.add(Annotation(kind: .stroke(points: [CGPoint(x: 50, y: 50)]), style: style(.red)))
+        let dot = TestImage.pixel(render(doc), x: 50, y: 50)
+        #expect(dot.r > 200 && dot.g < 90)
+    }
+
+    @Test func strokePathShapes() {
+        #expect(StrokePath.path([CGPoint(x: 5, y: 5)]).isEmpty)
+        let box = StrokePath.path([CGPoint(x: 10, y: 20), CGPoint(x: 40, y: 60)]).boundingBoxOfPath
+        #expect(box == CGRect(x: 10, y: 20, width: 30, height: 40))
     }
 }

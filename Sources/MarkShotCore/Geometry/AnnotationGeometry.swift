@@ -24,6 +24,9 @@ extension Annotation {
         case .step(let c, _):
             let d = Self.stepDiameterPoints * scale
             return CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)
+        case .stroke(let points):
+            let half = style.width.points * scale / 2
+            return Self.box(points).insetBy(dx: -half, dy: -half)
         }
     }
 
@@ -31,6 +34,10 @@ extension Annotation {
         switch kind {
         case .arrow(let s, let e), .line(let s, let e):
             return Self.distance(from: p, toSegment: s, e) <= tolerance + style.width.points * scale / 2
+        case .stroke(let points):
+            let reach = tolerance + style.width.points * scale / 2
+            guard points.count > 1 else { return points.first.map { hypot(p.x - $0.x, p.y - $0.y) <= reach } ?? false }
+            return zip(points, points.dropFirst()).contains { Self.distance(from: p, toSegment: $0, $1) <= reach }
         default:
             return bounds(scale: scale).insetBy(dx: -tolerance, dy: -tolerance).contains(p)
         }
@@ -46,7 +53,7 @@ extension Annotation {
             var h = Self.corners(box)
             h[.tail] = tail
             return h
-        case .text, .step:
+        case .text, .step, .stroke:
             return [:]
         }
     }
@@ -78,6 +85,7 @@ extension Annotation {
         case .text(let o, let s): copy.kind = .text(origin: m(o), string: s)
         case .callout(let b, let t, let s): copy.kind = .callout(box: m(b), tail: m(t), string: s)
         case .step(let c, let n): copy.kind = .step(center: m(c), number: n)
+        case .stroke(let points): copy.kind = .stroke(points: points.map(m))
         }
         return copy
     }
@@ -99,7 +107,7 @@ extension Annotation {
         case .callout(let b, let t, let s):
             if h == .tail { copy.kind = .callout(box: b, tail: p, string: s) }
             else { copy.kind = .callout(box: Self.resize(b, h, p), tail: t, string: s) }
-        case .text, .step:
+        case .text, .step, .stroke:
             break
         }
         return copy
@@ -109,6 +117,14 @@ extension Annotation {
 
     private static func box(_ a: CGPoint, _ b: CGPoint) -> CGRect {
         CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+    }
+
+    /// The smallest rect holding every point; zero-size at the origin for none.
+    static func box(_ points: [CGPoint]) -> CGRect {
+        guard let first = points.first else { return .zero }
+        return points.dropFirst().reduce(CGRect(origin: first, size: .zero)) {
+            $0.union(CGRect(origin: $1, size: .zero))
+        }
     }
 
     private static func corners(_ rect: CGRect) -> [Handle: CGPoint] {
