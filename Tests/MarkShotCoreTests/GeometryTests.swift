@@ -129,4 +129,21 @@ import Testing
         let a = ann(.step(center: CGPoint(x: 20, y: 20), number: 1))
         #expect(a.handle(at: CGPoint(x: 20, y: 20), tolerance: 10, scale: 1) == nil)
     }
+
+    @Test func handleAtIgnoresHandlesOutsideVisibleRect() {
+        let a = ann(.rect(CGRect(x: 10, y: 10, width: 40, height: 40)))
+        let visible = CGRect(x: 0, y: 0, width: 30, height: 60)  // cuts off the right-hand corners
+        #expect(a.handle(at: CGPoint(x: 50, y: 50), tolerance: 3, scale: 1, within: visible) == nil)
+        #expect(a.handle(at: CGPoint(x: 10, y: 50), tolerance: 3, scale: 1, within: visible) == .bottomLeft)
+        // A handle exactly on the visible edge still counts.
+        let edge = CGRect(x: 10, y: 10, width: 40, height: 40)
+        #expect(a.handle(at: CGPoint(x: 50, y: 50), tolerance: 3, scale: 1, within: edge) == .bottomRight)
+    }
+
+    @Test func handleAtWithinPicksNearestVisibleHandle() {
+        // Both endpoints are within tolerance; the nearer one is outside, so the visible one wins.
+        let a = ann(.line(start: .zero, end: CGPoint(x: 4, y: 0)))
+        let visible = CGRect(x: -10, y: -10, width: 12, height: 20)  // contains start (0,0), not end (4,0)
+        #expect(a.handle(at: CGPoint(x: 3, y: 0), tolerance: 6, scale: 1, within: visible) == .start)
+    }
 }

@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Quit (menu bar extra or ⌘Q) skips the per-window close sheet, so ask once for all editors
-    /// whose annotations would be lost.
+    /// whose annotations or crop would be lost.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let unsaved = AppCoordinator.shared.editors.filter { $0.commitAndCheckUnsaved() }.count
         guard unsaved > 0 else { return .terminateNow }
@@ -35,8 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = unsaved == 1
-            ? "You have 1 screenshot with unsaved annotations. Quit anyway?"
-            : "You have \(unsaved) screenshots with unsaved annotations. Quit anyway?"
+            ? "You have 1 screenshot with unsaved changes. Quit anyway?"
+            : "You have \(unsaved) screenshots with unsaved changes. Quit anyway?"
         alert.addButton(withTitle: "Quit").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel

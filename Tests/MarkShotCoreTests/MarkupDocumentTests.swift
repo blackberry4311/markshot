@@ -65,4 +65,45 @@ struct MarkupDocumentTests {
         doc.add(Annotation(kind: .rect(.zero), style: .default))
         #expect(doc.nextStepNumber() == 3)
     }
+
+    // MARK: - Unsaved work (crop counts)
+
+    private let crop = CGRect(x: 10, y: 10, width: 50, height: 40)
+
+    @Test func cropOnlyIsUnsaved() {
+        var doc = makeDoc()
+        #expect(!doc.hasUnsavedWork)
+        doc.setCrop(crop)
+        #expect(doc.annotations.isEmpty)
+        #expect(doc.hasUnsavedWork)
+    }
+
+    @Test func exportedCropIsSaved() {
+        var doc = makeDoc()
+        doc.setCrop(crop)
+        doc.markExported()
+        #expect(!doc.hasUnsavedWork)
+    }
+
+    @Test func undoCropAfterExportIsClean() {
+        var doc = makeDoc()
+        doc.markExported()
+        let snapshot = doc
+        doc.setCrop(crop)
+        #expect(doc.hasUnsavedWork)
+        doc = snapshot  // what undo restores
+        #expect(!doc.hasUnsavedWork)
+    }
+
+    @Test func annotationsDirtyStillUnsaved() {
+        var doc = makeDoc()
+        doc.add(step())
+        #expect(doc.hasUnsavedWork)
+        doc.markExported()
+        #expect(!doc.hasUnsavedWork)
+        // Dirty but empty (the only annotation was removed) and uncropped: nothing to lose, as in v0.1.
+        doc.remove(id: doc.annotations[0].id)
+        #expect(doc.isDirty)
+        #expect(!doc.hasUnsavedWork)
+    }
 }

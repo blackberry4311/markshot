@@ -50,6 +50,7 @@ final class CanvasNSView: NSView {
         self.state = state
         super.init(frame: .zero)
         observeTool()
+        observeUndoRedo()
     }
 
     @available(*, unavailable)
@@ -132,12 +133,12 @@ final class CanvasNSView: NSView {
         }
     }
 
-    /// The crop being drawn (or pending) outlined, with everything outside it dimmed 50%.
+    /// The crop being drawn (or pending) outlined, with everything outside it dimmed 50%. A click that is not
+    /// (yet) a real drag keeps showing the pending crop, which it will leave unchanged.
     private func drawCropOverlay(imageSize: CGSize, transform t: CanvasTransform) {
         let crop: CGRect?
-        if case .cropping(let session) = gesture {
-            let r = session.currentRect
-            crop = r.isNull || r.isEmpty ? nil : r
+        if case .cropping(let session) = gesture, !session.isCropClick {
+            crop = session.currentRect
         } else {
             crop = pendingCrop
         }
@@ -159,8 +160,12 @@ final class CanvasNSView: NSView {
         outline.stroke()
     }
 
-    /// Dashed bounds outline plus square handles, in view points.
+    /// Dashed bounds outline plus square handles, in view points, clipped to the visible area (the crop).
     private func drawSelection(_ a: Annotation, scale: CGFloat, transform t: CanvasTransform) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSBezierPath(rect: t.toView(state.visibleImageRect)).addClip()
+
         let outline = NSBezierPath(rect: t.toView(a.bounds(scale: scale)).insetBy(dx: -0.5, dy: -0.5))
         outline.lineWidth = 1
         NSColor.white.setStroke()
@@ -201,6 +206,21 @@ final class CanvasNSView: NSView {
                 self.pendingCrop = self.state.tool == .crop ? self.state.document.cropRect : nil
                 self.window?.invalidateCursorRects(for: self)
                 self.observeTool()
+            }
+        }
+    }
+
+    /// After an undo or redo in crop mode the pending crop goes back to the document's (restored) crop.
+    private func observeUndoRedo() {
+        withObservationTracking {
+            _ = state.undoRedoCount
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.state.tool == .crop, self.gesture == nil {
+                    self.pendingCrop = self.state.document.cropRect
+                }
+                self.observeUndoRedo()
             }
         }
     }

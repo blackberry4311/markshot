@@ -63,10 +63,12 @@ extension CanvasNSView {
         }
     }
 
-    /// Re-lays out the editor for the current text, style, zoom and crop, and redraws.
+    /// Re-lays out the editor (and its clipping container, which matches the visible area) for the current
+    /// text, style, zoom and crop, and redraws.
     func syncTextEditor() {
         guard let editor = textEditor, let edited = editedAnnotation else { return }
-        editor.layout(for: edited, scale: state.document.scale, transform: transform)
+        let t = transform
+        editor.layout(for: edited, scale: state.document.scale, transform: t, clip: t.toView(state.visibleImageRect))
         needsDisplay = true
     }
 

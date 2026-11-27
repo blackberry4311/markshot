@@ -18,6 +18,8 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     var onTextChange: (() -> Void)?
 
     private let textView = EditorTextView(frame: .zero)
+    /// Holds the text view and clips it to the visible area (the crop), in the canvas's coordinates.
+    private let clipView = TextClipView(frame: .zero)
     private var appliedLook: Look?
 
     private struct Look: Equatable {
@@ -40,13 +42,15 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     func isTextView(_ responder: NSResponder?) -> Bool { responder === textView }
 
     func install(in view: NSView) {
-        view.addSubview(textView)
+        clipView.addSubview(textView)
+        view.addSubview(clipView)
         textView.window?.makeFirstResponder(textView)
         textView.setSelectedRange(NSRange(location: (textView.string as NSString).length, length: 0))
     }
 
     func remove() {
         textView.removeFromSuperview()
+        clipView.removeFromSuperview()
         textView.discardTypingUndo()
     }
 
@@ -58,7 +62,9 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 
     /// Matches the renderer: bold system font at `fontSize × scale` image px shown at `× zoom`, text box
     /// top-left at `annotation.textFrame`, white on the color for callouts, the color with a white halo for text.
-    func layout(for annotation: Annotation, scale: CGFloat, transform: CanvasTransform) {
+    /// `clip` is the visible area in the canvas's view points: the text view is clipped to it.
+    func layout(for annotation: Annotation, scale: CGFloat, transform: CanvasTransform, clip: NSRect) {
+        if clipView.frame != clip { clipView.frame = clip }
         guard let frame = annotation.textFrame(scale: scale) else { return }
         let fontSize = annotation.style.fontSize * scale * transform.zoom
         let ctFont = TextLayout.font(ofSize: fontSize)
@@ -95,7 +101,8 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
         let origin = transform.toView(frame.origin)
         // A little extra width so the caret after the last glyph is not clipped.
         let caret = max(2, fontSize * 0.2)
-        let newFrame = NSRect(x: origin.x, y: origin.y,
+        // Canvas points → the clipping container's coordinates (both flipped).
+        let newFrame = NSRect(x: origin.x - clip.minX, y: origin.y - clip.minY,
                               width: (frame.width * transform.zoom + caret).rounded(.up),
                               height: (frame.height * transform.zoom).rounded(.up))
         if textView.frame != newFrame { textView.frame = newFrame }
@@ -145,6 +152,26 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
             container.heightTracksTextView = false
             container.size = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         }
+    }
+}
+
+/// The inline editor's clipping container: flipped like the canvas, clips its text view to its bounds, and
+/// lets clicks outside the text view fall through to the canvas (which commits the edit).
+@MainActor
+private final class TextClipView: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
     }
 }
 

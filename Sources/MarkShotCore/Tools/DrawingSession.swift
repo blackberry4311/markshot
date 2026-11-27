@@ -54,6 +54,14 @@ public struct DrawingSession {
         return snapped == full ? nil : snapped
     }
 
+    /// Crop tool: the gesture was a click, not a real drag. It is below `minimumDragSize` on either axis or
+    /// missed the image, so it should leave the pending crop alone (unlike a drag covering the whole image,
+    /// which means "no crop").
+    public var isCropClick: Bool {
+        let r = currentRect
+        return r.isNull || r.width < Self.minimumDragSize || r.height < Self.minimumDragSize
+    }
+
     /// What `finish()` would return right now (including nil below the minimum size).
     public var preview: Annotation? { build() }
 

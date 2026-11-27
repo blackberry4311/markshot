@@ -78,7 +78,9 @@ extension CanvasNSView {
             state.apply("Add \(state.tool.title)") { $0.add(annotation) }
             state.selection = annotation.id
         case .cropping(let session):
-            pendingCrop = session.cropRect  // a click or a drag outside the image means "no crop"
+            // A click (or a drag too small to count) leaves the pending crop alone; a drag covering the whole
+            // image means "no crop". Removing the crop is explicit: ⌫, then Enter.
+            if !session.isCropClick { pendingCrop = session.cropRect }
         case .moving(let original, _, let current):
             if current != original { state.apply("Move") { $0.update(current) } }
         case .resizing(let original, _, let current):
@@ -90,8 +92,10 @@ extension CanvasNSView {
     private func beginSelectGesture(at p: CGPoint) {
         let doc = state.document
         let zoom = transform.zoom
+        // Handles outside the visible area (the crop) are clipped from view and can't be grabbed.
         if let selected = state.selectedAnnotation,
-           let handle = selected.handle(at: p, tolerance: (Self.handleSize / 2 + 2) / zoom, scale: doc.scale) {
+           let handle = selected.handle(at: p, tolerance: (Self.handleSize / 2 + 2) / zoom, scale: doc.scale,
+                                        within: visibleBounds) {
             gesture = .resizing(original: selected, handle: handle, current: selected)
             return
         }
@@ -137,7 +141,7 @@ extension CanvasNSView {
         if !modified {
             switch Int(event.keyCode) {
             case kVK_Delete, kVK_ForwardDelete:
-                if gesture == nil, state.tool != .crop { state.deleteSelection() }
+                deleteSelectionOrPendingCrop()
                 return
             case kVK_Return, kVK_ANSI_KeypadEnter:
                 if state.tool == .crop {
@@ -164,16 +168,28 @@ extension CanvasNSView {
 
     /// Edit ▸ Delete from the main menu.
     @objc func delete(_ sender: Any?) {
-        if gesture == nil, state.tool != .crop { state.deleteSelection() }
+        deleteSelectionOrPendingCrop()
+    }
+
+    /// ⌫ deletes the selection; in crop mode it clears the pending crop instead (no outline), which Enter
+    /// then applies as "no crop".
+    private func deleteSelectionOrPendingCrop() {
+        guard gesture == nil else { return }
+        if state.tool == .crop {
+            pendingCrop = nil
+        } else {
+            state.deleteSelection()
+        }
     }
 
     // MARK: - Crop
 
-    /// Applies the pending crop as one undo step and returns to Select, which shows only the cropped area.
+    /// Applies the pending crop (nil removes the crop) as one undo step and returns to Select, which shows
+    /// only the cropped area. An unchanged crop adds no undo step.
     private func applyCrop() {
         guard gesture == nil else { return }
         let crop = pendingCrop
-        state.apply("Crop") { $0.setCrop(crop) }
+        if crop != state.document.cropRect { state.apply("Crop") { $0.setCrop(crop) } }
         state.tool = .select
     }
 }

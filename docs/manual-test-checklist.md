@@ -90,3 +90,13 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 65. With the canvas focused, ⌘Z, ⇧⌘Z, ⌘W, ⌘+, ⌘−, ⌘0 and ⌘S still work as in v0.1, and Edit ▸ Undo / Redo still read "Undo <action>".
 66. While typing in the inline text editor, ⌘C still commits the text and copies the image (pill shown), and ⌘X / ⌘V / ⌘A act on the typed text. Edit ▸ Copy from the menu while typing copies the selected text (standard text-field behaviour).
 67. Click a toolbar control (e.g. the colour or width picker), then press ⌘C: the image is still copied (through Edit ▸ Copy).
+
+**Crop polish (Task 5)**
+68. Crop an image with no annotations, then ⌘W: the close prompt appears. Cancel, press ⌘C, then ⌘W: the window closes with no prompt. Crop again (no annotations) and press ⌘Q: "Quit anyway?" appears.
+69. Apply a crop: the window shrinks to fit the crop (at most 85% of the screen), and its top-left corner stays put. ⌘Z: it grows back to fit the whole image. ⇧⌘Z: it shrinks again. Near the right or bottom edge of the screen, the grown window stays fully on screen.
+70. Choose the crop tool and leave it (Esc or another tool) without applying: the window does not resize. Repeat with a crop applied: still no resize.
+71. With a crop applied, choose the crop tool and click once (no drag) on the image: the crop outline stays. Press Enter: the crop is unchanged and ⌘Z has no new "Undo Crop" step.
+72. With a crop applied, choose the crop tool, press ⌫: the outline disappears. Press Enter: the crop is removed (whole image shown, window refits) as one step; ⌘Z brings it back. Esc after ⌫ instead leaves the crop as it was.
+73. Apply a crop, choose the crop tool, then ⌘Z: the outline shows the previous crop (or none). ⇧⌘Z: the outline follows again. Drag a new pending crop, then ⌘Z: the outline resets to the document's crop.
+74. With a crop applied, select an annotation that extends past the crop: its dashed outline and handles stop at the crop's edge, and clicking where a hidden handle would be does not resize it.
+75. With a crop applied, edit a text or callout that extends past the crop (double-click it, or type past the edge): the typed text is cut off at the crop's edge. Zoom (⌘+ / ⌘−) while typing: the clipping follows. Clicking outside the text field still commits the edit.

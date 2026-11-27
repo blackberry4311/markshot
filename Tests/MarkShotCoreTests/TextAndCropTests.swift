@@ -114,4 +114,21 @@ import Testing
         doc.setCrop(CGRect(x: 5, y: 5, width: 10, height: 10))
         #expect(doc.visibleRect == CGRect(x: 5, y: 5, width: 10, height: 10))
     }
+
+    // MARK: - Crop click (no real drag)
+
+    @Test func cropClickIsBelowMinimumSize() {
+        #expect(cropSession(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 10, y: 10)).isCropClick)
+        #expect(cropSession(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 12, y: 13)).isCropClick)
+        #expect(cropSession(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 12, y: 200)).isCropClick)  // too thin
+        #expect(cropSession(from: CGPoint(x: 500, y: 10), to: CGPoint(x: 600, y: 200)).isCropClick)  // missed the image
+    }
+
+    @Test func realCropDragIsNotAClick() {
+        #expect(!cropSession(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 100, y: 80)).isCropClick)
+        // Covering the whole image is a real drag that means "no crop".
+        let full = cropSession(from: CGPoint(x: -1, y: -1), to: CGPoint(x: 401, y: 301))
+        #expect(!full.isCropClick)
+        #expect(full.cropRect == nil)
+    }
 }

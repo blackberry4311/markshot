@@ -19,6 +19,10 @@ public struct MarkupDocument: Equatable {
         self.isDirty = false
     }
 
+    /// Work that would be lost on close: something changed since the last copy or save, and the document
+    /// has annotations or a crop. (A dirty document that is back to empty and uncropped has nothing to lose.)
+    public var hasUnsavedWork: Bool { isDirty && (!annotations.isEmpty || cropRect != nil) }
+
     public var imageSize: CGSize { CGSize(width: image.width, height: image.height) }
 
     /// The part of the image that is shown and exported: the crop, or the whole image.

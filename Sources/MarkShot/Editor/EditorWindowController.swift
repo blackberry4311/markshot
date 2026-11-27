@@ -18,6 +18,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private let canvas: CanvasNSView
     private let toolbar: NSHostingView<EditorToolbar>
     private let copiedPill = CopiedPillView()
+    /// The document's crop when the window was last sized for it; a change means a crop apply, undo or redo.
+    private var fittedCrop: CGRect?
 
     init(state: EditorState) {
         self.state = state
@@ -49,6 +51,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(clipViewFrameDidChange(_:)),
                                                name: NSView.frameDidChangeNotification,
                                                object: scrollView.contentView)
+        fittedCrop = state.document.cropRect
         placeWindow()
         layoutCanvas()
         observeVisibleRect()
@@ -79,26 +82,42 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         return container
     }
 
-    /// Canvas sized to the image's point size, capped at 85% of the visible frame (aspect kept), centered.
-    /// The window is never narrower than the toolbar.
+    /// Opens the window sized by `fittedContentSize` for the document's visible area, centered on the
+    /// screen under the mouse. The window is never narrower than the toolbar.
     private func placeWindow() {
         guard let window, let screen = Self.screenUnderMouse() else { return }
         let bar = toolbar.fittingSize
         window.contentMinSize = NSSize(width: max(Self.minContentSize.width, bar.width.rounded(.up)),
                                        height: Self.minContentSize.height + bar.height)
-        let doc = state.document
-        let pointSize = NSSize(width: doc.imageSize.width / doc.scale, height: doc.imageSize.height / doc.scale)
         let visible = screen.visibleFrame
-        let chrome = window.frameRect(forContentRect: .zero).size
-        let maxCanvas = NSSize(width: visible.width * 0.85 - chrome.width,
-                               height: visible.height * 0.85 - chrome.height - bar.height)
-        let factor = min(1, maxCanvas.width / max(pointSize.width, 1), maxCanvas.height / max(pointSize.height, 1))
-        let content = NSSize(width: max(window.contentMinSize.width, (pointSize.width * factor).rounded()),
-                             height: max(window.contentMinSize.height, (pointSize.height * factor).rounded() + bar.height))
-        let frameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size
+        let frameSize = fittedFrameSize(visibleFrame: visible)
         window.setFrame(NSRect(x: (visible.midX - frameSize.width / 2).rounded(),
                                y: (visible.midY - frameSize.height / 2).rounded(),
                                width: frameSize.width, height: frameSize.height), display: false)
+    }
+
+    /// After a crop is applied, undone or redone: the same size rule as opening, for the document's new
+    /// visible area (the crop, or the whole image), keeping the top-left corner and staying on screen.
+    /// In crop mode (undo/redo there) it is sized for what Select will show, so leaving the tool needs no refit.
+    private func fitWindowToCrop() {
+        guard let window, let screen = window.screen ?? Self.screenUnderMouse() else { return }
+        let visible = screen.visibleFrame
+        let frame = WindowFit.frame(keepingTopLeftOf: window.frame, size: fittedFrameSize(visibleFrame: visible),
+                                    within: visible)
+        if frame != window.frame { window.setFrame(frame, display: true) }
+    }
+
+    /// Window frame size for the document's visible area at fit zoom (never above actual size), capped at
+    /// 85% of `visibleFrame` with the aspect kept (`WindowFit`), and at least `contentMinSize`.
+    private func fittedFrameSize(visibleFrame: NSRect) -> NSSize {
+        guard let window else { return .zero }
+        let doc = state.document
+        let content = WindowFit.contentSize(visible: doc.visibleRect.size, scale: doc.scale,
+                                            visibleFrame: visibleFrame.size,
+                                            chrome: window.frameRect(forContentRect: .zero).size,
+                                            toolbarHeight: toolbar.fittingSize.height,
+                                            minContent: window.contentMinSize)
+        return window.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size
     }
 
     private static func screenUnderMouse() -> NSScreen? {
@@ -111,17 +130,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The single close gate for every route (⌘W, title-bar button, File ▸ Close): an open text edit is
-    /// committed to the document first, so nothing typed is lost, then annotations that were not copied or
-    /// saved since they last changed ask Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
+    /// committed to the document first, so nothing typed is lost, then annotations or a crop that were not
+    /// copied or saved since they last changed ask Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
     /// with `close()`, which does not consult this method again, so the prompt cannot re-enter.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         // Never close underneath an attached sheet (the Save panel or this close prompt).
         guard sender.attachedSheet == nil else { return false }
         canvas.commitTextEdit()
-        guard state.hasUnsavedAnnotations else { return true }
+        guard state.hasUnsavedWork else { return true }
 
         let alert = NSAlert()
-        alert.messageText = "Copy your annotations before closing?"
+        alert.messageText = "Copy your changes before closing?"
         alert.informativeText = "They haven’t been copied or saved since your last change."
         alert.addButton(withTitle: "Copy & Close")
         alert.addButton(withTitle: "Discard").hasDestructiveAction = true
@@ -154,11 +173,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         captureURL = nil
     }
 
-    /// Commits an open text edit, then reports whether closing now would lose annotations
+    /// Commits an open text edit, then reports whether closing now would lose annotations or a crop
     /// (the same condition as the close sheet). Used by the quit prompt.
     func commitAndCheckUnsaved() -> Bool {
         canvas.commitTextEdit()
-        return state.hasUnsavedAnnotations
+        return state.hasUnsavedWork
     }
 
     // MARK: - Export
@@ -271,14 +290,22 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Re-lays out the canvas whenever the shown part of the image changes (crop applied or undone,
-    /// crop tool chosen or left).
+    /// crop tool chosen or left). Only a change to the document's crop (apply, undo, redo) also refits
+    /// the window; choosing or leaving the crop tool does not.
     private func observeVisibleRect() {
         withObservationTracking {
             _ = state.visibleImageRect
+            _ = state.document.cropRect
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.layoutCanvas()
-                self?.observeVisibleRect()
+                guard let self else { return }
+                let crop = self.state.document.cropRect
+                if crop != self.fittedCrop {
+                    self.fittedCrop = crop
+                    self.fitWindowToCrop()
+                }
+                self.layoutCanvas()
+                self.observeVisibleRect()
             }
         }
     }

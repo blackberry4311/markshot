@@ -38,10 +38,11 @@ final class EditorState {
         tool == .crop ? CGRect(origin: .zero, size: document.imageSize) : document.visibleRect
     }
 
-    /// Annotations that have not been copied or saved since they last changed: closing asks first.
-    var hasUnsavedAnnotations: Bool {
-        document.isDirty && !document.annotations.isEmpty
-    }
+    /// Annotations or a crop that have not been copied or saved since they last changed: closing asks first.
+    var hasUnsavedWork: Bool { document.hasUnsavedWork }
+
+    /// Bumped after every undo or redo, so views can react to them (not to ordinary edits).
+    private(set) var undoRedoCount = 0
 
     /// Records a copy or save. Not an undo step: it changes no content.
     func markExported() {
@@ -95,6 +96,7 @@ final class EditorState {
         let current = document
         document = snapshot
         if let id = selection, snapshot.annotation(id: id) == nil { selection = nil }
+        undoRedoCount += 1
         registerUndo(restoring: current, actionName: actionName)
     }
 

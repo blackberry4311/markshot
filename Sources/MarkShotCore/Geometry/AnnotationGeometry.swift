@@ -51,10 +51,15 @@ extension Annotation {
         }
     }
 
-    /// The handle within `tolerance` (per axis) of `p`, nearest first; nil if none.
-    public func handle(at p: CGPoint, tolerance: CGFloat, scale: CGFloat) -> Handle? {
+    /// The handle within `tolerance` (per axis) of `p`, nearest first; nil if none. With `visible`, handles
+    /// outside it (edges included as inside) are ignored, so a handle hidden by the crop can't be grabbed.
+    public func handle(at p: CGPoint, tolerance: CGFloat, scale: CGFloat, within visible: CGRect? = nil) -> Handle? {
         handles(scale: scale)
             .filter { abs($0.value.x - p.x) <= tolerance && abs($0.value.y - p.y) <= tolerance }
+            .filter { h in
+                guard let v = visible else { return true }
+                return h.value.x >= v.minX && h.value.x <= v.maxX && h.value.y >= v.minY && h.value.y <= v.maxY
+            }
             .min { hypot($0.value.x - p.x, $0.value.y - p.y) < hypot($1.value.x - p.x, $1.value.y - p.y) }?
             .key
     }
