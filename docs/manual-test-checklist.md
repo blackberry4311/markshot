@@ -180,3 +180,17 @@ Use a Retina display, plus a 1× display where noted.
 116. Activation: with an editor open, open Settings then close it: MarkShot keeps its Dock icon and menu bar while the editor is open. With Settings open, close the last editor: Settings stays usable (focusable, ⌘W closes it). With neither open, the Dock icon goes away.
     - With an editor open, click the Dock icon: the editor comes forward and Settings does not open.
 117. Change shortcuts, the icon setting and Launch at login, quit and relaunch: all are kept.
+
+## v0.7
+
+**Auto-save on close and quit (Task 2)**
+118. Setting off (default): closing and quitting behave exactly as in v0.6 (close sheet Copy & Close / Discard / Cancel; quit prompt), and no file is written.
+119. Turn **Save screenshots when closing the editor** on. The caption reads "Saved to Desktop as “Screenshot <date> at <time>.png”." (or your macOS screenshot folder). Capture a region, wait a few seconds, close it without editing: no prompt, and a file named with the capture time (not the close time) appears on the Desktop.
+120. Capture, copy (⌘C), then close: the capture is still saved as a file.
+121. Open Image… an image and close it unedited: no file is written. Open it again, add an arrow and close: a new `Screenshot … .png` is written with the closing time; the original file is unchanged.
+122. Capture, ⌘S to save it somewhere, then close without further changes: only the ⌘S file exists, no second file. Edit after ⌘S, then close: the edited version is auto-saved.
+123. Name clash: create a file with the name the next save will take (or capture twice within the same second and close both): the second file gets ` (2)` before `.png`; nothing is overwritten.
+124. Custom location: in ⇧⌘5 → Options choose another folder (e.g. Documents). Come back to MarkShot Settings: the caption names that folder. Capture and close: the file is saved there. A location that no longer exists falls back to the Desktop.
+125. Read-only folder: set the macOS screenshot location to a folder you can't write to (e.g. `defaults write com.apple.screencapture location /System`, then put it back afterwards). Capture and close: a sheet "Couldn’t save the screenshot" shows the reason and the folder, and the window stays open.
+126. Quit with 2 editors open (capture twice), setting on: no prompt, MarkShot quits, and 2 files are written.
+127. Quit with a failing save (read-only folder as in 125) and 2 editors: an alert "Couldn’t save 2 screenshots" shows the first reason; MarkShot keeps running and both editors stay open. With one opened, unedited image and one capture, only the capture's failure is counted.

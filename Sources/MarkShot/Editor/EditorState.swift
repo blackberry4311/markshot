@@ -21,6 +21,8 @@ final class EditorState {
     /// The content at the last copy or save; nil if never exported. Not part of undo: undo and redo restore
     /// `document` only, so stepping back to the exported content is clean again.
     private(set) var exportedContent: DocumentContent?
+    /// The content last written to a file (⌘S or auto-save); nil if never. Auto-save skips content equal to it.
+    private(set) var savedToFileContent: DocumentContent?
 
     @ObservationIgnored let undoManager = UndoManager()
 
@@ -54,6 +56,12 @@ final class EditorState {
     /// Records a successful copy or save. Not an undo step: it changes no content.
     func markExported() {
         exportedContent = DocumentContent(document)
+    }
+
+    /// Records a successful write to a file (⌘S or auto-save); a file write is also an export.
+    func markSavedToFile() {
+        savedToFileContent = DocumentContent(document)
+        markExported()
     }
 
     var selectedAnnotation: Annotation? {

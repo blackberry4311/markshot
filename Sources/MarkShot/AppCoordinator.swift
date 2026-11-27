@@ -57,7 +57,7 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
 
     private func openEditor(image: CGImage, scale: CGFloat, title: String?, captureURL: URL?) {
         let state = EditorState(document: MarkupDocument(image: image, scale: scale))
-        let editor = EditorWindowController(state: state)
+        let editor = EditorWindowController(state: state, isCapture: captureURL != nil, createdAt: Date())
         editor.captureURL = captureURL
         editor.onClose = { [weak self] in self?.editorDidClose($0) }
         if let title { editor.window?.title = title }

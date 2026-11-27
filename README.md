@@ -53,6 +53,12 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
 - **Use macOS Screenshot Keys (⇧⌘4, ⇧⌘3)** sets Region to ⇧⌘4 and Full Screen to ⇧⌘3. macOS keeps these for itself until you turn its own shortcuts off: open System Settings → Keyboard → Keyboard Shortcuts → Screenshots and untick "Save picture of selected area as a file" (⇧⌘4) and "Save picture of screen as a file" (⇧⌘3). Until then a warning under the shortcut names the macOS shortcut, with an **Open Keyboard Settings…** button. The warning goes away when you come back to the Settings window. MarkShot never changes system settings itself.
 - **Launch at login** starts MarkShot when you log in. If macOS asks you to allow it, the window says so and **Open Login Items…** takes you to System Settings → General → Login Items.
 - **Show icon in menu bar** hides or shows the camera icon. With the icon hidden, open MarkShot again from Applications or Spotlight to get Settings back (this also works while it is running, as long as no editor or Settings window is open; with one open, opening MarkShot again just brings it forward). The shortcuts keep working without the icon.
+- **Save screenshots when closing the editor** (off by default) saves each screenshot as a PNG when you close its editor, like the macOS screenshot tool:
+  - **Folder:** the macOS screenshot location (set in macOS's ⇧⌘5 → Options), if that folder exists; otherwise your Desktop. The caption under the switch shows the folder, and is updated when you come back to the Settings window. MarkShot has no folder setting of its own.
+  - **Name:** `Screenshot yyyy-MM-dd at HH.mm.ss.png`, with the capture time for captures and the closing time for opened images. If the name is taken, ` (2)`, ` (3)`… is added; nothing is overwritten.
+  - **Captures** are always saved, even untouched or already copied. **Opened images** (Open Image…) are saved only if you annotated or cropped them, always as a new file; the original is never changed. Nothing is saved again if you already saved the same content with ⌘S.
+  - With it on, closing (⌘W, close button) and quitting save without asking. If a save fails (for example the folder isn't writable), the window stays open and a sheet says why and which folder; on quit, the screenshots that saved close, the ones that didn't stay open, and MarkShot doesn't quit.
+  - With it off, closing and quitting ask first when there are changes you haven't copied or saved, as before.
 
 ### Editor tools
 
@@ -78,7 +84,7 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
 | Undo / Redo | ⌘Z / ⇧⌘Z (while typing, these undo the typing) |
 | Zoom in / out / fit | ⌘+ / ⌘− / ⌘0 |
 | Delete selection | ⌫ |
-| Close | ⌘W (asks first if there are changes you haven't copied or saved) |
+| Close | ⌘W (asks first if there are changes you haven't copied or saved; saves instead when **Save screenshots when closing the editor** is on) |
 
 ## Signing
 

@@ -61,7 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Quit (menu bar extra or ⌘Q) skips the per-window close sheet, so ask once for all editors
     /// whose annotations or crop would be lost.
+    /// With auto-save on there is no prompt: every editor is auto-saved first (before `applicationWillTerminate`
+    /// deletes the capture temp files). If any save fails, quitting is cancelled: the saved editors close, the
+    /// failed ones stay open, and one alert says how many failed and why.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if UserDefaults.standard.bool(forKey: SettingsKeys.autoSaveOnClose) { return autoSaveBeforeQuit() }
         let unsaved = AppCoordinator.shared.editors.filter { $0.commitAndCheckUnsaved() }.count
         guard unsaved > 0 else { return .terminateNow }
         NSApp.activate()
@@ -73,6 +77,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "Quit").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+    }
+
+    private func autoSaveBeforeQuit() -> NSApplication.TerminateReply {
+        var saved: [EditorWindowController] = []
+        var errors: [Error] = []
+        for editor in AppCoordinator.shared.editors {
+            switch editor.autoSaveIfNeeded() {
+            case .success: saved.append(editor)
+            case .failure(let error): errors.append(error)
+            }
+        }
+        guard let firstError = errors.first else { return .terminateNow }
+        // Already saved, so `close()` (which skips the close gate) loses nothing and writes nothing again. One
+        // with a sheet attached (e.g. the Save panel) stays open rather than closing underneath it.
+        for editor in saved where editor.window?.attachedSheet == nil { editor.window?.close() }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = errors.count == 1
+            ? "Couldn’t save 1 screenshot"
+            : "Couldn’t save \(errors.count) screenshots"
+        alert.informativeText = AutoSaveFailure.explanation(of: firstError)
+            + "\n\nMarkShot didn’t quit, so nothing is lost."
+        alert.runModal()
+        return .terminateCancel
     }
 
     /// Windows are not closed on quit, so `windowWillClose` never runs: remove capture temp files here.

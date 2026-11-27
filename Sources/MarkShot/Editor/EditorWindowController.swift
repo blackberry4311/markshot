@@ -13,6 +13,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// The temporary capture file, if this editor came from a capture; deleted on close.
     /// Nil for Open Image, whose file is the user's and is never deleted.
     var captureURL: URL?
+    /// Whether this editor came from a capture (rather than Open Image…). Fixed at open time: unlike
+    /// `captureURL`, it stays true after the temporary file is deleted.
+    let isCapture: Bool
+    /// When the image was captured or opened; names an auto-saved capture.
+    let createdAt: Date
     /// Called once the window is closing, after the capture file is deleted; the owner forgets the editor.
     var onClose: ((EditorWindowController) -> Void)?
 
@@ -25,8 +30,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// The image rect the canvas was last laid out for by `observeVisibleRect`.
     private var laidOutVisibleRect: CGRect
 
-    init(state: EditorState) {
+    init(state: EditorState, isCapture: Bool, createdAt: Date) {
         self.state = state
+        self.isCapture = isCapture
+        self.createdAt = createdAt
         canvas = CanvasNSView(state: state)
         toolbar = NSHostingView(rootView: EditorToolbar(state: state))
         laidOutVisibleRect = state.visibleImageRect
@@ -136,12 +143,25 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The single close gate for every route (⌘W, title-bar button, File ▸ Close): an open text edit is
-    /// committed to the document first, so nothing typed is lost, then content that differs from what was last
-    /// copied or saved asks Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
-    /// with `close()`, which does not consult this method again, so the prompt cannot re-enter.
+    /// committed to the document first, so nothing typed is lost.
+    /// - Auto-save on (`SettingsKeys.autoSaveOnClose`): saves to the screenshot folder with no prompt
+    ///   (`autoSaveIfNeeded`). Saved, or nothing to save → closes. Failed → a sheet says why, the window stays.
+    ///   A second close after a save finds the content already saved, so it never writes twice.
+    /// - Off: content that differs from what was last copied or saved asks Copy & Close / Discard / Cancel in a
+    ///   sheet. The sheet's choice closes with `close()`, which does not consult this method again, so the
+    ///   prompt cannot re-enter.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         // Never close underneath an attached sheet (the Save panel or this close prompt).
         guard sender.attachedSheet == nil else { return false }
+        if UserDefaults.standard.bool(forKey: SettingsKeys.autoSaveOnClose) {
+            switch autoSaveIfNeeded() {
+            case .success:
+                return true
+            case .failure(let error):
+                showAutoSaveFailed(error)
+                return false
+            }
+        }
         canvas.commitTextEdit()
         guard state.hasUnsavedWork else { return true }
 
@@ -194,6 +214,37 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Export
 
+    /// Auto-save: commits an open text edit, then, if `AutoSaveRule` says so, writes the full-resolution PNG
+    /// (same pixels as ⌘S) to the screenshot folder under a name that overwrites nothing: the capture time for
+    /// captures, now for opened images. Returns the file written, nil when nothing needed saving, or an
+    /// `AutoSaveFailure`. Only a write that succeeded records the save.
+    func autoSaveIfNeeded() -> Result<URL?, Error> {
+        canvas.commitTextEdit()
+        guard AutoSaveRule.shouldSave(isCapture: isCapture, current: DocumentContent(state.document),
+                                      savedToFile: state.savedToFileContent) else { return .success(nil) }
+        let folder = ScreenshotFolder.current()
+        let name = Exporter.defaultFileName(for: isCapture ? createdAt : Date())
+        let url = UniqueFileName.url(in: folder, name: name,
+                                     exists: { FileManager.default.fileExists(atPath: $0.path) })
+        do {
+            try Exporter.save(state.document, to: url)
+        } catch {
+            return .failure(AutoSaveFailure(folder: folder, underlying: error))
+        }
+        state.markSavedToFile()
+        return .success(url)
+    }
+
+    /// The close-time sheet for a failed auto-save; the window stays open.
+    private func showAutoSaveFailed(_ error: Error) {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Couldn’t save the screenshot"
+        alert.informativeText = AutoSaveFailure.explanation(of: error)
+        alert.beginSheetModal(for: window)
+    }
+
     /// Copies the flattened image (PNG + TIFF) and flashes "Copied". An open text edit is committed first.
     /// Only a copy that reached the pasteboard records the export. Returns whether it did.
     @discardableResult
@@ -231,7 +282,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             guard response == .OK, let url = panel.url, let self else { return }
             do {
                 try Exporter.save(self.state.document, to: url)
-                self.state.markExported()
+                self.state.markSavedToFile()
             } catch {
                 NSAlert(error: error).beginSheetModal(for: window)
             }
@@ -498,5 +549,19 @@ private final class EditorWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, keyEquivalentHandler?(event) == true { return true }
         return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// A failed auto-save: the folder it tried and why it failed.
+struct AutoSaveFailure: LocalizedError {
+    let folder: URL
+    let underlying: Error
+
+    var errorDescription: String? { underlying.localizedDescription }
+
+    /// The reason and, for an auto-save, the folder, for an alert's informative text.
+    static func explanation(of error: Error) -> String {
+        guard let failure = error as? AutoSaveFailure else { return error.localizedDescription }
+        return "\(failure.underlying.localizedDescription)\n\nFolder: \(failure.folder.path)"
     }
 }

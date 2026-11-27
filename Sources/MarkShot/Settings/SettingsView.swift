@@ -7,13 +7,20 @@ enum SettingsKeys {
     /// Whether the menu bar icon shows (default true). Read by `MarkShotApp` and at launch.
     static let showMenuBarIcon = "showMenuBarIcon"
     static let showMenuBarIconDefault = true
+    /// Whether closing an editor (and quitting) saves screenshots to the macOS screenshot folder (default false).
+    /// Read by the editor's close gate and the quit handler.
+    static let autoSaveOnClose = "autoSaveOnClose"
+    static let autoSaveOnCloseDefault = false
 }
 
-/// The Settings window's content: the three capture shortcuts, the macOS keys preset, launch at login and the
-/// menu bar icon.
+/// The Settings window's content: the three capture shortcuts, the macOS keys preset, launch at login, the
+/// menu bar icon and auto-save on close.
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @AppStorage(SettingsKeys.showMenuBarIcon) private var showMenuBarIcon = SettingsKeys.showMenuBarIconDefault
+    @AppStorage(SettingsKeys.autoSaveOnClose) private var autoSaveOnClose = SettingsKeys.autoSaveOnCloseDefault
+    /// Display name of the macOS screenshot folder; re-read whenever the Settings window becomes key.
+    @State private var screenshotFolderName = ""
     @State private var messages: [CaptureMode: String] = [:]
     @State private var launchAtLogin = false
     @State private var launchNeedsApproval = false
@@ -45,15 +52,24 @@ struct SettingsView: View {
                 if !showMenuBarIcon {
                     note("To open Settings again, open MarkShot from Applications or Spotlight.")
                 }
+                Toggle("Save screenshots when closing the editor", isOn: $autoSaveOnClose)
+                note("Saved to \(screenshotFolderName) as “Screenshot <date> at <time>.png”.")
             }
         }
         .padding(20)
         .frame(width: 480, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear(perform: readLaunchAtLogin)
-        // Only the Settings window: the user may have approved the login item in System Settings meanwhile.
+        .onAppear {
+            readLaunchAtLogin()
+            readScreenshotFolder()
+        }
+        // Only the Settings window: the user may have approved the login item or changed the screenshot folder
+        // (⇧⌘5 Options) meanwhile.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
-            if SettingsWindowController.shared.owns(note.object as? NSWindow) { readLaunchAtLogin() }
+            if SettingsWindowController.shared.owns(note.object as? NSWindow) {
+                readLaunchAtLogin()
+                readScreenshotFolder()
+            }
         }
         // Refusal messages belong to one recording session: don't show them again when Settings reopens.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
@@ -119,6 +135,12 @@ struct SettingsView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Auto-save
+
+    private func readScreenshotFolder() {
+        screenshotFolderName = FileManager.default.displayName(atPath: ScreenshotFolder.current().path)
     }
 
     // MARK: - Launch at login
