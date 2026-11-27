@@ -2,7 +2,7 @@
 
 None of this has been run yet: the build agents had no screen and no Screen Recording permission. Core logic is covered by 80 automated tests (`swift test`).
 
-**Before you start:** sign in to Xcode (Xcode → Settings → Accounts) so an Apple Development certificate exists; otherwise the app is signed ad-hoc and every rebuild can make Screen Recording look revoked. If that happens: `tccutil reset ScreenCapture dev.markshot.MarkShot`, then capture again and re-grant.
+**Before you start:** sign in to Xcode (Xcode → Settings → Accounts) so an Apple Development certificate exists; otherwise the app is signed ad-hoc and every rebuild can make Screen Recording look revoked. If that happens: `tccutil reset ScreenCapture black.markshot.Markshot`, then capture again and re-grant.
 
 Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Grant Screen Recording on the first capture (a relaunch may be needed). Use a Retina display, plus a 1× display where noted.
 
