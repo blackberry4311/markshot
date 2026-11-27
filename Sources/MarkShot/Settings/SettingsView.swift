@@ -6,13 +6,14 @@ import MarkShotCore
 enum SettingsKeys {
     /// Whether the menu bar icon shows (default true). Read by `MarkShotApp` and at launch.
     static let showMenuBarIcon = "showMenuBarIcon"
+    static let showMenuBarIconDefault = true
 }
 
 /// The Settings window's content: the three capture shortcuts, the macOS keys preset, launch at login and the
 /// menu bar icon.
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
-    @AppStorage(SettingsKeys.showMenuBarIcon) private var showMenuBarIcon = true
+    @AppStorage(SettingsKeys.showMenuBarIcon) private var showMenuBarIcon = SettingsKeys.showMenuBarIconDefault
     @State private var messages: [CaptureMode: String] = [:]
     @State private var launchAtLogin = false
     @State private var launchNeedsApproval = false
@@ -50,8 +51,9 @@ struct SettingsView: View {
         .frame(width: 480, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear(perform: readLaunchAtLogin)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            readLaunchAtLogin()
+        // Only the Settings window: the user may have approved the login item in System Settings meanwhile.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            if SettingsWindowController.shared.owns(note.object as? NSWindow) { readLaunchAtLogin() }
         }
         .alert("Couldn’t change Launch at login",
                isPresented: Binding(get: { launchError != nil }, set: { if !$0 { launchError = nil } }),

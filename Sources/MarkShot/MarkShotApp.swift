@@ -6,7 +6,7 @@ import MarkShotCore
 @main
 struct MarkShotApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @AppStorage(SettingsKeys.showMenuBarIcon) private var showMenuBarIcon = true
+    @AppStorage(SettingsKeys.showMenuBarIcon) private var showMenuBarIcon = SettingsKeys.showMenuBarIconDefault
 
     var body: some Scene {
         MenuBarExtra("MarkShot", systemImage: "camera.viewfinder", isInserted: $showMenuBarIcon) {
@@ -28,22 +28,25 @@ struct MarkShotApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Whether macOS started the app as a login item (then it stays quiet even with the menu bar icon hidden).
-    private var launchedAsLoginItem = false
-
-    func applicationWillFinishLaunching(_ notification: Notification) {
-        let event = NSAppleEventManager.shared().currentAppleEvent
-        launchedAsLoginItem = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
-            == OSType(keyAELaunchedAsLogInItem)
+    /// Read from the launch ('oapp') Apple event, which is current only during `applicationDidFinishLaunching`
+    /// (it is still nil in `applicationWillFinishLaunching`).
+    private static func launchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == AEEventID(kAEOpenApplication) else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // First, while the launch Apple event is still the current one.
+        let launchedAsLoginItem = Self.launchedAsLoginItem()
         // Captures left behind by a run that crashed or was killed. Done before the coordinator exists,
         // so no capture of this run can be in progress yet.
         TempCaptures.removeStale(in: FileManager.default.temporaryDirectory)
         // Create the coordinator at launch so the global hotkey is registered before the menu is opened.
         _ = AppCoordinator.shared
         // With the icon hidden, a launch by hand would otherwise show nothing at all.
-        let showsIcon = UserDefaults.standard.object(forKey: SettingsKeys.showMenuBarIcon) as? Bool ?? true
+        let showsIcon = UserDefaults.standard.object(forKey: SettingsKeys.showMenuBarIcon) as? Bool
+            ?? SettingsKeys.showMenuBarIconDefault
         if !showsIcon && !launchedAsLoginItem { SettingsWindowController.shared.show() }
     }
 

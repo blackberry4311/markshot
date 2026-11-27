@@ -13,6 +13,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private override init() { super.init() }
 
+    /// Whether `window` is the Settings window.
+    func owns(_ window: NSWindow?) -> Bool { window != nil && window === self.window }
+
     func show() {
         let window = self.window ?? makeWindow()
         isOpen = true
