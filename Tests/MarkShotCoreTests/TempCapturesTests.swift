@@ -112,4 +112,30 @@ private final class RecordingRunner: ProcessRunning, @unchecked Sendable {
         #expect(TempCaptures.isCapture(viaLink, in: resolved))
         #expect(TempCaptures.isCapture(real, in: link))
     }
+
+    /// v0.7: share temp directories (`markshot-share-<uuid>/`) are swept recursively; unrelated directories
+    /// and symlinks (never followed) are left alone. A `markshot-share-*.png` regular file is a plain capture.
+    @Test func removeStaleDeletesShareDirectories() throws {
+        let fm = FileManager.default
+        let dir = try makeTempDir(); defer { try? fm.removeItem(at: dir) }
+        let outside = try makeTempDir(); defer { try? fm.removeItem(at: outside) }
+
+        let share = dir.appendingPathComponent(TempCaptures.sharePrefix + UUID().uuidString)
+        try fm.createDirectory(at: share, withIntermediateDirectories: false)
+        try Data([1]).write(to: share.appendingPathComponent("Screenshot.png"))
+        let unrelated = dir.appendingPathComponent("unrelated")
+        try fm.createDirectory(at: unrelated, withIntermediateDirectories: false)
+        let link = dir.appendingPathComponent("markshot-share-x")
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+        let sharePng = dir.appendingPathComponent("markshot-share-y.png")
+        try Data([1]).write(to: sharePng)
+
+        #expect(TempCaptures.removeStale(in: dir) == 2)
+
+        #expect(!fm.fileExists(atPath: share.path))
+        #expect(!fm.fileExists(atPath: sharePng.path))
+        #expect(fm.fileExists(atPath: unrelated.path))
+        #expect(fm.fileExists(atPath: outside.path))
+        #expect((try? fm.destinationOfSymbolicLink(atPath: link.path)) == outside.path)
+    }
 }

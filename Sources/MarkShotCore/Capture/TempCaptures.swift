@@ -6,18 +6,32 @@ public enum TempCaptures {
     /// File name prefix of every capture (`markshot-<UUID>.png`).
     public static let prefix = "markshot-"
 
-    /// Deletes the regular files named `markshot-*.png` directly in `directory` (not in subdirectories)
-    /// and returns how many were deleted. A missing directory or an undeletable file is skipped, and so is a
-    /// symbolic link, which is never followed. (`contentsOfDirectory` lists one level only.)
+    /// Name prefix of the per-share temporary directories (`markshot-share-<UUID>/`) holding files handed to
+    /// the share sheet.
+    public static let sharePrefix = "markshot-share-"
+
+    /// Deletes the regular files named `markshot-*.png` and the directories named `markshot-share-*`
+    /// (recursively) directly in `directory`, and returns how many were deleted. A missing directory or an
+    /// undeletable entry is skipped, and so is a symbolic link, which is never followed. (`contentsOfDirectory`
+    /// lists one level only.)
     @discardableResult
     public static func removeStale(in directory: URL) -> Int {
         let fm = FileManager.default
-        guard let urls = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey])
+        guard let urls = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey])
         else { return 0 }
         var removed = 0
-        for url in urls where isCaptureName(url) {
-            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
-            if (try? fm.removeItem(at: url)) != nil { removed += 1 }
+        for url in urls {
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey])
+            else { continue }
+            let isStale: Bool
+            if values.isSymbolicLink == true {
+                isStale = false
+            } else if values.isRegularFile == true {
+                isStale = isCaptureName(url)
+            } else {
+                isStale = values.isDirectory == true && url.lastPathComponent.hasPrefix(sharePrefix)
+            }
+            if isStale, (try? fm.removeItem(at: url)) != nil { removed += 1 }
         }
         return removed
     }
