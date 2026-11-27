@@ -115,9 +115,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// saved since they last changed ask Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
     /// with `close()`, which does not consult this method again, so the prompt cannot re-enter.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        // Never close underneath an attached sheet (the Save panel or this close prompt).
+        guard sender.attachedSheet == nil else { return false }
         canvas.commitTextEdit()
         guard state.hasUnsavedAnnotations else { return true }
-        guard sender.attachedSheet == nil else { return false }
 
         let alert = NSAlert()
         alert.messageText = "Copy your annotations before closing?"
