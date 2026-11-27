@@ -178,29 +178,42 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     }
 }
 
-/// Draws each glyph run twice, like `AnnotationRenderer.drawText`: first stroked in white with a round join at
-/// `2 × haloOutline` line width (the stroke is centred on the glyph edge, so the halo reaches `haloOutline`
-/// beyond it), then filled as usual. Both passes use the same glyphs, positions and text matrix, so the halo
-/// lines up exactly with the glyphs. No halo when `haloOutline` is 0.
+/// Draws the glyphs like `AnnotationRenderer.drawText`: first a stroke pass over the whole glyph range (every
+/// line fragment and run) in white with a round join at `2 × haloOutline` line width (the stroke is centred on
+/// the glyph edge, so the halo reaches `haloOutline` beyond it), then the normal fill pass over the same range.
+/// All fills therefore sit on top of every halo, as in the renderer. Both passes use the same glyphs, positions
+/// and text matrix, so the halo lines up exactly with the glyphs. No halo when `haloOutline` is 0.
 @MainActor
 private final class HaloLayoutManager: NSLayoutManager {
     var haloOutline: CGFloat = 0
+    /// True during the stroke pass: `showCGGlyphs` strokes and does not fill.
+    private var strokeOnly = false
+
+    override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        if haloOutline > 0 {
+            strokeOnly = true
+            super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
+            strokeOnly = false
+        }
+        super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
+    }
 
     override func showCGGlyphs(_ glyphs: UnsafePointer<CGGlyph>, positions: UnsafePointer<CGPoint>, count: Int,
                                font: NSFont, textMatrix: CGAffineTransform,
                                attributes: [NSAttributedString.Key: Any] = [:], in context: CGContext) {
-        if haloOutline > 0 {
-            context.saveGState()
-            context.textMatrix = textMatrix
-            context.setTextDrawingMode(.stroke)
-            context.setStrokeColor(CGColor(gray: 1, alpha: 1))
-            context.setLineWidth(haloOutline * 2)
-            context.setLineJoin(.round)
-            CTFontDrawGlyphs(font as CTFont, glyphs, positions, count, context)
-            context.restoreGState()
+        guard strokeOnly else {
+            super.showCGGlyphs(glyphs, positions: positions, count: count, font: font, textMatrix: textMatrix,
+                               attributes: attributes, in: context)
+            return
         }
-        super.showCGGlyphs(glyphs, positions: positions, count: count, font: font, textMatrix: textMatrix,
-                           attributes: attributes, in: context)
+        context.saveGState()
+        context.textMatrix = textMatrix
+        context.setTextDrawingMode(.stroke)
+        context.setStrokeColor(CGColor(gray: 1, alpha: 1))
+        context.setLineWidth(haloOutline * 2)
+        context.setLineJoin(.round)
+        CTFontDrawGlyphs(font as CTFont, glyphs, positions, count, context)
+        context.restoreGState()
     }
 }
 
