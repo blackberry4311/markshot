@@ -286,19 +286,16 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         }
     }
 
-    /// Writes the flattened PNG (full resolution, the screenshot's name) to a fresh `markshot-share-<UUID>`
-    /// temp folder and opens the macOS share picker on it, anchored to `view`/`rect`. An open text edit is
+    /// Writes the flattened PNG (full resolution, the screenshot's name) to a fresh share temp file
+    /// (`ShareFile`) and opens the macOS share picker on it, anchored to `view`/`rect`. An open text edit is
     /// committed first. The file is not deleted here: a service may read it after the picker closes; the
     /// launch sweep removes it. Choosing a service records the export (`sharingServicePicker(_:didChoose:)`).
     func shareImage(from view: NSView, rect: NSRect) {
         canvas.commitTextEdit()
         guard let window, window.attachedSheet == nil else { return }
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(TempCaptures.sharePrefix)\(UUID().uuidString)", isDirectory: true)
-        let url = folder.appendingPathComponent(Exporter.defaultFileName(for: createdAt))
+        let url: URL
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Exporter.save(state.document, to: url)
+            url = try ShareFile.write(state.document, capturedAt: createdAt)
         } catch {
             let alert = NSAlert()
             alert.alertStyle = .warning

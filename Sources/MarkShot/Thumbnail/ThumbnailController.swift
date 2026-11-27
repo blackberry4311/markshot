@@ -1,5 +1,6 @@
 import AppKit
 import MarkShotCore
+import UniformTypeIdentifiers
 
 /// How a thumbnail goes away.
 enum ThumbnailResolution {
@@ -8,14 +9,16 @@ enum ThumbnailResolution {
     /// The dismissal rule (`ThumbnailDismissal`): saved to the screenshot folder when auto-save is on, else
     /// discarded. A failed save opens the editor with the error instead.
     case dismiss
-    /// Discarded without saving (the temporary file is deleted).
+    /// Discarded without saving (the temporary file is deleted). Also used after Save… wrote the image, so it
+    /// isn't auto-saved a second time.
     case discard
 }
 
 /// The floating thumbnails shown after a capture: one panel each, stacked up from the bottom-right corner of
 /// the screen they were captured on, newest in the corner. Each lives for `lifetime` seconds (paused while the
-/// mouse is over it) and is resolved exactly once: click → editor; timer, ×, swipe, overflow or quit → the
-/// dismissal rule.
+/// mouse is over it, and while its menu, a Save panel, share picker or alert for it, or its drag is in progress)
+/// and is resolved exactly once: click or Open in Editor → editor; timer, ×, swipe, overflow, quit, a drop,
+/// Copy or a share → the dismissal rule; Save… or Delete → no further save.
 @MainActor
 final class ThumbnailController {
     static let shared = ThumbnailController()
@@ -94,11 +97,27 @@ final class ThumbnailController {
         for thumbnail in thumbnails { restartTimerIfIdle(thumbnail) }
     }
 
-    /// (Re)starts the lifetime at full length unless the thumbnail is hovered, being swiped, resolved, or timers
-    /// are paused.
+    /// (Re)starts the lifetime at full length unless the thumbnail is hovered, being swiped, busy (menu, panel,
+    /// picker, alert or drag), resolved, or timers are paused.
     private func restartTimerIfIdle(_ thumbnail: Thumbnail) {
-        guard !thumbnail.resolved, !thumbnail.isHovered, !thumbnail.isSwiping, !timersPaused else { return }
+        guard !thumbnail.resolved, !thumbnail.isHovered, !thumbnail.isSwiping, thumbnail.busyCount == 0,
+              !timersPaused else { return }
         thumbnail.startTimer()
+    }
+
+    /// Something that must not be interrupted by the timer starts: its menu, a Save panel, share picker or alert,
+    /// or a drag. Nests (the menu is still counted when its Save… item opens the panel).
+    private func beginBusy(_ thumbnail: Thumbnail) {
+        thumbnail.busyCount += 1
+        thumbnail.stopTimer()
+    }
+
+    /// Undoes one `beginBusy`; the last one re-syncs hover and restarts the timer at its full lifetime.
+    private func endBusy(_ thumbnail: Thumbnail) {
+        thumbnail.busyCount = max(0, thumbnail.busyCount - 1)
+        guard thumbnail.busyCount == 0, !thumbnail.resolved else { return }
+        syncHover(thumbnail)
+        restartTimerIfIdle(thumbnail)
     }
 
     // MARK: - Resolving
@@ -129,8 +148,7 @@ final class ThumbnailController {
                 thumbnail.deleteCaptureFile()
                 return true
             case .save:
-                let document = MarkupDocument(image: thumbnail.image, scale: thumbnail.scale)
-                switch ScreenshotSaver.save(document, capturedAt: thumbnail.capturedAt) {
+                switch ScreenshotSaver.save(thumbnail.document, capturedAt: thumbnail.capturedAt) {
                 case .success:
                     thumbnail.deleteCaptureFile()
                     return true
@@ -210,7 +228,179 @@ final class ThumbnailController {
                 self.restartTimerIfIdle(thumbnail)
             }
         }
-        // Drag-out (to another app or Finder) is not handled yet: `view.onDragOut` is left unset.
+        view.onDragOut = { [weak self, weak thumbnail] event in
+            guard let self, let thumbnail, !thumbnail.resolved else { return }
+            self.beginDrag(thumbnail, event: event)
+        }
+        view.onDragEnded = { [weak self, weak thumbnail] operation in
+            guard let self, let thumbnail else { return }
+            self.endDrag(thumbnail, operation: operation)
+        }
+        view.onContextMenu = { [weak self, weak thumbnail] event in
+            guard let self, let thumbnail, !thumbnail.resolved else { return }
+            self.showMenu(for: thumbnail, event: event)
+        }
+    }
+
+    // MARK: - Drag-out
+
+    /// Writes the PNG to a share temp file and drags it (file URL + PNG data, the thumbnail as drag image) with
+    /// the panel hidden. If the file can't be written there is nothing to drag: a beep, and the thumbnail stays.
+    private func beginDrag(_ thumbnail: Thumbnail, event: NSEvent) {
+        let url: URL
+        do {
+            url = try ShareFile.write(thumbnail.document, capturedAt: thumbnail.capturedAt)
+        } catch {
+            NSSound.beep()
+            return
+        }
+        let item = NSPasteboardItem()
+        item.setString(url.absoluteString, forType: .fileURL)
+        if let data = try? Data(contentsOf: url) { item.setData(data, forType: .png) }
+        let view = thumbnail.view
+        let draggingItem = NSDraggingItem(pasteboardWriter: item)
+        draggingItem.setDraggingFrame(view.bounds, contents: NSImage(cgImage: thumbnail.image, size: view.bounds.size))
+
+        beginBusy(thumbnail)
+        thumbnail.panel.alphaValue = 0
+        thumbnail.panel.ignoresMouseEvents = true
+        let session = view.beginDraggingSession(with: [draggingItem], event: event, source: view)
+        session.animatesToStartingPositionsOnCancelOrFail = true
+    }
+
+    /// A drop (any operation) → the dismissal rule; a cancelled drag → the thumbnail shows again with a full
+    /// lifetime. The dropped file stays in the share temp folder until the next launch.
+    private func endDrag(_ thumbnail: Thumbnail, operation: NSDragOperation) {
+        guard !thumbnail.resolved else { return }
+        if !operation.isEmpty {
+            resolve(thumbnail, .dismiss, exit: .none)
+            return
+        }
+        thumbnail.panel.alphaValue = 1
+        thumbnail.panel.ignoresMouseEvents = false
+        endBusy(thumbnail)
+    }
+
+    // MARK: - Context menu
+
+    /// Pops up Open in Editor, Copy, Save…, Share…, Delete. The timer is paused while the menu (and whatever its
+    /// item opens) is up; closing it without a choice restarts the timer.
+    private func showMenu(for thumbnail: Thumbnail, event: NSEvent) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, _ action: @escaping (ThumbnailController, Thumbnail) -> Void) {
+            menu.addItem(ThumbnailMenuItem(title: title) { [weak self, weak thumbnail] in
+                guard let self, let thumbnail, !thumbnail.resolved else { return }
+                action(self, thumbnail)
+            })
+        }
+        add("Open in Editor") { controller, thumbnail in controller.resolve(thumbnail, .openEditor, exit: .none) }
+        add("Copy") { controller, thumbnail in controller.copy(thumbnail) }
+        add("Save…") { controller, thumbnail in controller.save(thumbnail) }
+        add("Share…") { controller, thumbnail in controller.share(thumbnail) }
+        menu.addItem(.separator())
+        add("Delete") { controller, thumbnail in controller.resolve(thumbnail, .discard) }
+
+        beginBusy(thumbnail)
+        NSMenu.popUpContextMenu(menu, with: event, for: thumbnail.view)
+        // Ended on the next turn of the run loop, after the chosen item (if any) ran and began its own busy state,
+        // so the timer never restarts between the menu closing and a Save panel or share picker opening.
+        Task { @MainActor [weak self, weak thumbnail] in
+            guard let self, let thumbnail else { return }
+            self.endBusy(thumbnail)
+        }
+    }
+
+    /// Copy (as the editor's ⌘C, full resolution), then the dismissal rule. If the clipboard write fails, an
+    /// alert says so and the thumbnail stays.
+    private func copy(_ thumbnail: Thumbnail) {
+        if Exporter.copy(thumbnail.document, scale: .full) {
+            resolve(thumbnail, .dismiss)
+            return
+        }
+        beginBusy(thumbnail)
+        runWithAppActive {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Couldn’t copy the image"
+            alert.informativeText = "The image couldn’t be put on the clipboard. Try again."
+            alert.runModal()
+        }
+        endBusy(thumbnail)
+    }
+
+    /// Save…: an app-modal save panel at the screenshot folder, named for the capture time. Saved → the
+    /// thumbnail goes away without another (auto-)save; cancelled → it stays with a fresh timer; a failed write
+    /// → an alert, and it stays.
+    private func save(_ thumbnail: Thumbnail) {
+        beginBusy(thumbnail)
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.directoryURL = ScreenshotFolder.current()
+        panel.nameFieldStringValue = Exporter.defaultFileName(for: thumbnail.capturedAt)
+        let saved = runWithAppActive { () -> Bool in
+            guard panel.runModal() == .OK, let url = panel.url else { return false }
+            do {
+                try Exporter.save(thumbnail.document, to: url)
+                return true
+            } catch {
+                NSAlert(error: error).runModal()
+                return false
+            }
+        }
+        // `resolve` does nothing if the thumbnail was resolved meanwhile (e.g. quit or overflow).
+        if saved { resolve(thumbnail, .discard) } else { endBusy(thumbnail) }
+    }
+
+    /// Share…: writes a share temp file and opens the standard share picker anchored to the thumbnail (MarkShot is
+    /// activated, as services such as AirDrop show their window in it). A chosen service → the dismissal rule;
+    /// none → the timer restarts.
+    private func share(_ thumbnail: Thumbnail) {
+        let url: URL
+        do {
+            url = try ShareFile.write(thumbnail.document, capturedAt: thumbnail.capturedAt)
+        } catch {
+            beginBusy(thumbnail)
+            runWithAppActive {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = "Couldn’t share the image"
+                alert.informativeText = error.localizedDescription
+                alert.runModal()
+            }
+            endBusy(thumbnail)
+            return
+        }
+        beginBusy(thumbnail)
+        NSApp.activate()
+        let picker = NSSharingServicePicker(items: [url])
+        let delegate = ThumbnailShareDelegate { [weak self, weak thumbnail] service in
+            guard let self, let thumbnail else { return }
+            thumbnail.sharePicker = nil
+            thumbnail.shareDelegate = nil
+            if service != nil {
+                self.resolve(thumbnail, .dismiss)
+            } else {
+                self.endBusy(thumbnail)
+            }
+        }
+        picker.delegate = delegate
+        thumbnail.sharePicker = picker
+        thumbnail.shareDelegate = delegate
+        picker.show(relativeTo: thumbnail.view.bounds, of: thumbnail.view, preferredEdge: .maxY)
+    }
+
+    /// Runs `body` (an app-modal panel or alert) with MarkShot active, which the non-activating thumbnail never
+    /// makes it, then gives focus back to the app that had it.
+    private func runWithAppActive<T>(_ body: () -> T) -> T {
+        let previous = NSWorkspace.shared.frontmostApplication
+        NSApp.activate()
+        defer {
+            if let previous, previous != NSRunningApplication.current, !previous.isTerminated {
+                previous.activate(options: [])
+            }
+        }
+        return body()
     }
 
     // MARK: - Layout
@@ -289,7 +479,7 @@ final class ThumbnailController {
 }
 
 /// One capture's thumbnail: the capture, its panel and its timer. `resolved` makes every route (click, timer,
-/// ×, swipe, overflow, quit, and later the menu and drag-out) act exactly once.
+/// ×, swipe, overflow, quit, the menu and drag-out) act exactly once.
 @MainActor
 final class Thumbnail {
     let image: CGImage
@@ -306,6 +496,11 @@ final class Thumbnail {
     var resolved = false
     var isHovered = false
     var isSwiping = false
+    /// How many timer-pausing activities are in progress (menu, Save panel, share picker, alert, drag).
+    var busyCount = 0
+    /// The share picker and its delegate while the picker is showing.
+    var sharePicker: NSSharingServicePicker?
+    var shareDelegate: ThumbnailShareDelegate?
     /// Where the stack puts it; a swipe moves it away from here and springs back to it.
     var home: CGRect = .zero
     /// Called when the lifetime runs out.
@@ -325,6 +520,9 @@ final class Thumbnail {
     }
 
     /// (Re)starts the lifetime at its full length.
+    /// The capture as an unannotated document, for export.
+    var document: MarkupDocument { MarkupDocument(image: image, scale: scale) }
+
     func startTimer() {
         timer?.invalidate()
         let timer = Timer(timeInterval: ThumbnailController.lifetime, repeats: false) { [weak self] _ in
@@ -341,5 +539,35 @@ final class Thumbnail {
 
     func deleteCaptureFile() {
         try? FileManager.default.removeItem(at: captureURL)
+    }
+}
+
+/// A context-menu item that runs a closure.
+private final class ThumbnailMenuItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(title: String, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(fire), keyEquivalent: "")
+        target = self
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func fire() { handler() }
+}
+
+/// Reports the service chosen in a thumbnail's share picker (nil: closed without a choice).
+@MainActor
+final class ThumbnailShareDelegate: NSObject, @preconcurrency NSSharingServicePickerDelegate {
+    private let onChoose: (NSSharingService?) -> Void
+
+    init(onChoose: @escaping (NSSharingService?) -> Void) {
+        self.onChoose = onChoose
+    }
+
+    func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+        onChoose(service)
     }
 }

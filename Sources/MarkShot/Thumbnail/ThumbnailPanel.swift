@@ -26,9 +26,10 @@ final class ThumbnailPanel: NSPanel {
 
 /// The capture scaled to fit, with rounded corners; an × at the top-left while the mouse is over it.
 /// Reports gestures to its owner: a click (mouse up without moving past the slop), hover changes, a rightward
-/// swipe (`ThumbnailGesture.swipe`, its horizontal distance so far and on release) and a drag in any other
-/// direction (`onDragOut`, called once with the drag event that decided it).
-final class ThumbnailView: NSView {
+/// swipe (`ThumbnailGesture.swipe`, its horizontal distance so far and on release), a drag in any other
+/// direction (`onDragOut`, called once with the drag event that decided it) and a right-click or Control-click
+/// (`onContextMenu`). It is the source of its drag-out session, reporting how it ended through `onDragEnded`.
+final class ThumbnailView: NSView, NSDraggingSource {
     var onClick: (() -> Void)?
     var onClose: (() -> Void)?
     var onHover: ((Bool) -> Void)?
@@ -39,6 +40,10 @@ final class ThumbnailView: NSView {
     /// A drag classified as `.dragOut`: the hook for starting a dragging session (`beginDraggingSession(with:
     /// event:source:)` with this event). Nothing happens on mouse up after a drag-out.
     var onDragOut: ((NSEvent) -> Void)?
+    /// The drag-out session ended: the operation the destination performed, `[]` if the drag was cancelled.
+    var onDragEnded: ((NSDragOperation) -> Void)?
+    /// A right-click or Control-click: the hook for popping up the context menu with this event.
+    var onContextMenu: ((NSEvent) -> Void)?
 
     private static let cornerRadius: CGFloat = 8
 
@@ -121,8 +126,19 @@ final class ThumbnailView: NSView {
     // MARK: - Click, swipe, drag-out
 
     override func mouseDown(with event: NSEvent) {
-        dragStart = NSEvent.mouseLocation
         gesture = .undecided
+        if event.modifierFlags.contains(.control) {
+            dragStart = nil  // no click, swipe or drag-out follows
+            onContextMenu?(event)
+            return
+        }
+        dragStart = NSEvent.mouseLocation
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        dragStart = nil
+        gesture = .undecided
+        onContextMenu?(event)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -147,6 +163,20 @@ final class ThumbnailView: NSView {
         case .swipe: onSwipeEnded?(NSEvent.mouseLocation.x - start.x)
         case .dragOut: break
         }
+    }
+
+    // MARK: - NSDraggingSource
+
+    func draggingSession(_ session: NSDraggingSession,
+                         sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .copy
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        // The session took over the mouse, so no `mouseUp` reset the gesture.
+        dragStart = nil
+        gesture = .undecided
+        onDragEnded?(operation)
     }
 }
 

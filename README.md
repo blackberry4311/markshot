@@ -9,7 +9,7 @@ A lightweight macOS menu bar app for taking a screenshot, annotating it, and pas
   - **⌥⌘C** copies at 1×, so the image pastes at the size it looked on screen.
   - **⌘S** saves a PNG.
   - **Share** opens the macOS share picker (AirDrop, Messages, Mail, Notes…) with the annotated PNG.
-- **Floating thumbnail:** after a capture, a small preview floats in the bottom-right corner, like the macOS screenshot tool. Click it to annotate, or ignore it.
+- **Floating thumbnail:** after a capture, a small preview floats in the bottom-right corner, like the macOS screenshot tool. Click it to annotate, drag it into another app, right-click it for Copy, Save…, Share… or Delete, or ignore it.
 - **Auto-save (optional):** save each screenshot as a PNG when you close its editor, like the macOS screenshot tool.
 
 It is native Swift (SwiftUI + AppKit), with no third-party dependencies. The app is a few MB and starts instantly.
@@ -54,6 +54,13 @@ After a capture, a preview of it slides in at the bottom-right of the screen you
 - **Click** it: it goes away and the editor opens for that capture.
 - **Ignore** it: after 5 seconds it goes away. Holding the mouse over it pauses the timer; moving away restarts it.
 - **×** (top-left, shown while the mouse is over it) or **swipe it right** (drag it more than about 60 pt to the right; a shorter swipe springs back) makes it go away at once.
+- **Drag it** (in any direction but right) into Finder, Slack, a browser upload field or any app that takes images: it drops a PNG named like a saved screenshot (`Screenshot <capture time>.png`). After the drop the thumbnail goes away (by the rule below); if you cancel the drag, it comes back.
+- **Right-click** (or Control-click) it for a menu. The timer is paused while the menu, or anything it opens, is up.
+  - **Open in Editor**: the same as a click.
+  - **Copy**: copies the image at full resolution (as ⌘C in the editor), then the thumbnail goes away by the rule below.
+  - **Save…**: a save panel opens at the screenshot folder with the capture time as the name. After saving, the thumbnail goes away and is not auto-saved again; cancel keeps it.
+  - **Share…**: the macOS share picker. After you choose a service the thumbnail goes away by the rule below; closing the picker keeps it.
+  - **Delete**: discards the capture; it is never saved.
 - What happens when it goes away without a click follows **Save screenshots when closing the editor**: on, the capture is saved to the screenshot folder with its capture time as the name (the same folder and naming as auto-save); off, it is discarded. If the save fails, the editor opens with the capture and says why, so nothing is lost.
 - Several captures stack upward from the corner, newest at the bottom. When the next one wouldn't fit, the oldest goes away (saved or discarded as above).
 - Quitting MarkShot resolves the thumbnails the same way, once the quit is certain. With auto-save on they are saved first; if one can't be saved, MarkShot doesn't quit and opens that capture in the editor. With auto-save off they are discarded only if you confirm the quit; cancelling the "Quit anyway?" prompt keeps them.
@@ -143,11 +150,10 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Full-screen capture on every display**, not just the main one.
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
-- [ ] **Drag the floating thumbnail into another app**, and a right-click menu on it (Open in Editor, Copy, Save…, Share…, Delete).
 - [ ] **Own save folder option.** Auto-save follows the macOS screenshot folder (set in ⇧⌘5 → Options); add a "Choose…" override in Settings for people who want MarkShot files kept apart.
 - [ ] **Exact capture time in file names.** Auto-saved and shared files use the time the editor opened, which can be a second after the shot.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–149 for v0.6–v0.8 have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–158 for v0.6–v0.8 have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -155,3 +161,4 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Launch at login, and show/hide the menu bar icon (v0.6).
 - [x] Auto-save on close to the macOS screenshot folder, and a Share button (v0.7).
 - [x] Floating thumbnail after a capture: click to annotate, ignore or swipe away to save or discard by the auto-save setting (v0.8).
+- [x] Drag the floating thumbnail into another app, and a right-click menu on it (Open in Editor, Copy, Save…, Share…, Delete) (v0.8).
