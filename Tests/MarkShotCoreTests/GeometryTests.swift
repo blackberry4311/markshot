@@ -1,0 +1,113 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import MarkShotCore
+
+@Suite struct GeometryTests {
+    private func ann(_ kind: AnnotationKind) -> Annotation {
+        Annotation(kind: kind, style: .default)
+    }
+
+    @Test func fitDownscalesLargeImage() {
+        let t = CanvasTransform.fit(
+            imageSize: CGSize(width: 2000, height: 1000), scale: 2,
+            in: CGSize(width: 800, height: 800))
+        #expect(t.zoom == 0.4)
+        #expect(t.toView(.zero) == CGPoint(x: 0, y: 200))
+    }
+
+    @Test func fitNeverExceedsActualSize() {
+        let t = CanvasTransform.fit(
+            imageSize: CGSize(width: 400, height: 300), scale: 2,
+            in: CGSize(width: 800, height: 800))
+        #expect(t.zoom == 0.5)
+    }
+
+    @Test func roundTrip() {
+        let t = CanvasTransform(zoom: 0.37, offset: CGPoint(x: 12.5, y: -40))
+        let p = CGPoint(x: 123.4, y: 567.8)
+        let q = t.toImage(t.toView(p))
+        #expect(abs(q.x - p.x) < 0.001)
+        #expect(abs(q.y - p.y) < 0.001)
+    }
+
+    @Test func arrowHit() {
+        let a = ann(.arrow(start: .zero, end: CGPoint(x: 100, y: 0)))
+        #expect(a.hitTest(CGPoint(x: 50, y: 3), tolerance: 4, scale: 1))
+        #expect(!a.hitTest(CGPoint(x: 50, y: 20), tolerance: 4, scale: 1))
+    }
+
+    @Test func rectHitInside() {
+        let a = ann(.rect(CGRect(x: 10, y: 10, width: 50, height: 50)))
+        #expect(a.hitTest(CGPoint(x: 30, y: 30), tolerance: 0, scale: 1))
+    }
+
+    @Test func topmostWinsOnOverlap() {
+        var doc = MarkupDocument(image: TestImage.solid(width: 200, height: 200, r: 0, g: 0, b: 0), scale: 1)
+        let first = ann(.rect(CGRect(x: 10, y: 10, width: 80, height: 80)))
+        let second = ann(.rect(CGRect(x: 40, y: 40, width: 80, height: 80)))
+        doc.add(first)
+        doc.add(second)
+        #expect(doc.topmostAnnotation(at: CGPoint(x: 60, y: 60), tolerance: 0) == second.id)
+        #expect(doc.topmostAnnotation(at: CGPoint(x: 15, y: 15), tolerance: 0) == first.id)
+        #expect(doc.topmostAnnotation(at: CGPoint(x: 190, y: 190), tolerance: 0) == nil)
+    }
+
+    @Test func movedShiftsAllPoints() {
+        let a = ann(.callout(box: CGRect(x: 10, y: 10, width: 40, height: 20), tail: CGPoint(x: 5, y: 60), string: "hi"))
+        let m = a.moved(by: CGVector(dx: 5, dy: 5))
+        #expect(m.id == a.id)
+        guard case .callout(let box, let tail, let s) = m.kind else { Issue.record("kind changed"); return }
+        #expect(box == CGRect(x: 15, y: 15, width: 40, height: 20))
+        #expect(tail == CGPoint(x: 10, y: 65))
+        #expect(s == "hi")
+    }
+
+    @Test func resizePastCornerNormalizes() {
+        let a = ann(.rect(CGRect(x: 10, y: 10, width: 40, height: 40)))
+        let r = a.resized(.bottomRight, to: .zero)
+        #expect(r.kind == .rect(CGRect(x: 0, y: 0, width: 10, height: 10)))
+    }
+
+    @Test func stepBoundsScale() {
+        let a = ann(.step(center: CGPoint(x: 100, y: 100), number: 1))
+        let b = a.bounds(scale: 2)
+        #expect(b.width == 56)
+        #expect(b.midX == 100 && b.midY == 100)
+    }
+
+    @Test func textBoundsMeasured() {
+        let one = ann(.text(origin: CGPoint(x: 10, y: 20), string: "Hello"))
+        let two = ann(.text(origin: CGPoint(x: 10, y: 20), string: "Hello\nWorld"))
+        let empty = ann(.text(origin: CGPoint(x: 10, y: 20), string: ""))
+        let b1 = one.bounds(scale: 1), b2 = two.bounds(scale: 1), b0 = empty.bounds(scale: 1)
+        #expect(b1.origin == CGPoint(x: 10, y: 20))
+        #expect(b1.width > 10 && b1.height > 10)
+        #expect(abs(b2.height - 2 * b1.height) < 0.5)
+        #expect(b0.height == b1.height && b0.width > 0)
+        #expect(one.bounds(scale: 2).width > b1.width * 1.9)
+    }
+
+    @Test func calloutBoundsIncludeTail() {
+        let a = ann(.callout(box: CGRect(x: 10, y: 10, width: 40, height: 20), tail: CGPoint(x: 5, y: 60), string: "x"))
+        let b = a.bounds(scale: 1)
+        #expect(b == CGRect(x: 5, y: 10, width: 45, height: 50))
+    }
+
+    @Test func handlesPerKind() {
+        #expect(ann(.line(start: .zero, end: CGPoint(x: 5, y: 5))).handles(scale: 1).keys.count == 2)
+        #expect(ann(.rect(CGRect(x: 0, y: 0, width: 5, height: 5))).handles(scale: 1).keys.count == 4)
+        #expect(ann(.callout(box: CGRect(x: 0, y: 0, width: 5, height: 5), tail: .zero, string: "")).handles(scale: 1).keys.count == 5)
+        #expect(ann(.step(center: .zero, number: 1)).handles(scale: 1).isEmpty)
+        #expect(ann(.text(origin: .zero, string: "a")).handles(scale: 1).isEmpty)
+    }
+
+    @Test func resizeEndpointsAndTail() {
+        let l = ann(.line(start: .zero, end: CGPoint(x: 10, y: 0))).resized(.end, to: CGPoint(x: 3, y: 4))
+        #expect(l.kind == .line(start: .zero, end: CGPoint(x: 3, y: 4)))
+        let c = ann(.callout(box: CGRect(x: 0, y: 0, width: 10, height: 10), tail: .zero, string: "s"))
+            .resized(.tail, to: CGPoint(x: 7, y: 7))
+        #expect(c.kind == .callout(box: CGRect(x: 0, y: 0, width: 10, height: 10), tail: CGPoint(x: 7, y: 7), string: "s"))
+    }
+}
