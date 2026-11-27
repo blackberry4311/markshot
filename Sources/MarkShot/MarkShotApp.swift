@@ -20,6 +20,7 @@ struct MarkShotApp: App {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Captures left behind by a run that crashed or was killed. Done before the coordinator exists,

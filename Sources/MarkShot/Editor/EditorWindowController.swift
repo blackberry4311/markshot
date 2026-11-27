@@ -136,8 +136,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The single close gate for every route (⌘W, title-bar button, File ▸ Close): an open text edit is
-    /// committed to the document first, so nothing typed is lost, then annotations or a crop that were not
-    /// copied or saved since they last changed ask Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
+    /// committed to the document first, so nothing typed is lost, then content that differs from what was last
+    /// copied or saved asks Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
     /// with `close()`, which does not consult this method again, so the prompt cannot re-enter.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         // Never close underneath an attached sheet (the Save panel or this close prompt).

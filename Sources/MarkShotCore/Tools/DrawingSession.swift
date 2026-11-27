@@ -118,8 +118,14 @@ public struct DrawingSession {
         return Annotation(id: id, kind: kind, style: style)
     }
 
+    /// Distance of a callout's tail from its box, in points.
+    static let tailGapPoints: CGFloat = 40
+
+    /// The x of a tail above or below `box`: a quarter of the way across.
+    private static func tailX(of box: CGRect) -> CGFloat { box.minX + box.width * 0.25 }
+
     private static func tail(below box: CGRect, scale: CGFloat) -> CGPoint {
-        CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + 40 * scale)
+        CGPoint(x: tailX(of: box), y: box.maxY + tailGapPoints * scale)
     }
 
     /// The callout a click creates: a 160×60 pt box at the click, moved (and, in a visible area smaller than
@@ -131,10 +137,10 @@ public struct DrawingSession {
         let w = min(160 * scale, a.width), h = min(60 * scale, a.height)
         let box = CGRect(x: min(max(start.x, a.minX), a.maxX - w),
                          y: min(max(start.y, a.minY), a.maxY - h), width: w, height: h)
-        let gap = 40 * scale
+        let gap = Self.tailGapPoints * scale
         let candidates = [
             Self.tail(below: box, scale: scale),
-            CGPoint(x: box.minX + box.width * 0.25, y: box.minY - gap),
+            CGPoint(x: Self.tailX(of: box), y: box.minY - gap),
             CGPoint(x: box.maxX + gap, y: box.midY),
             CGPoint(x: box.minX - gap, y: box.midY),
         ]
