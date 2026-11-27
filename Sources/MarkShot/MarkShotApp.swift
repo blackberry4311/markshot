@@ -39,8 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // First, while the launch Apple event is still the current one.
         let launchedAsLoginItem = Self.launchedAsLoginItem()
-        // Captures left behind by a run that crashed or was killed. Done before the coordinator exists,
-        // so no capture of this run can be in progress yet.
+        // Temporary capture files and share folders left behind by a run that crashed, was killed, or quit
+        // after sharing. Done before the coordinator exists, so none of this run's can be in use yet.
         TempCaptures.removeStale(in: FileManager.default.temporaryDirectory)
         // Create the coordinator at launch so the global hotkey is registered before the menu is opened.
         _ = AppCoordinator.shared
@@ -99,7 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ? "Couldn’t save 1 screenshot"
             : "Couldn’t save \(errors.count) screenshots"
         alert.informativeText = AutoSaveFailure.explanation(of: firstError)
-            + "\n\nMarkShot didn’t quit, so nothing is lost."
+            + "\n\nMarkShot didn’t quit, so nothing is lost. "
+            + (errors.count == 1
+                ? "Save it elsewhere with ⌘S, or turn off auto-save in Settings."
+                : "Save them elsewhere with ⌘S, or turn off auto-save in Settings.")
         alert.runModal()
         return .terminateCancel
     }

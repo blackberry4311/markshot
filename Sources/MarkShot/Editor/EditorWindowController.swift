@@ -5,7 +5,7 @@ import MarkShotCore
 
 /// One editor window per image: the SwiftUI toolbar above a scroll view whose document view is the canvas.
 @MainActor
-final class EditorWindowController: NSWindowController, NSWindowDelegate, NSSharingServicePickerDelegate {
+final class EditorWindowController: NSWindowController, NSWindowDelegate, @preconcurrency NSSharingServicePickerDelegate {
     private static let zoomStep: CGFloat = 1.25
     private static let minContentSize = NSSize(width: 320, height: 200)
 
@@ -245,6 +245,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSShar
         alert.alertStyle = .warning
         alert.messageText = "Couldn’t save the screenshot"
         alert.informativeText = AutoSaveFailure.explanation(of: error)
+            + "\n\nSave it elsewhere with ⌘S, or turn off auto-save in Settings."
         alert.beginSheetModal(for: window)
     }
 
@@ -597,6 +598,20 @@ struct AutoSaveFailure: LocalizedError {
     /// The reason and, for an auto-save, the folder, for an alert's informative text.
     static func explanation(of error: Error) -> String {
         guard let failure = error as? AutoSaveFailure else { return error.localizedDescription }
-        return "\(failure.underlying.localizedDescription)\n\nFolder: \(failure.folder.path)"
+        var text = "\(failure.underlying.localizedDescription)\n\nFolder: \(failure.folder.path)"
+        if isNoPermission(failure.underlying) {
+            text += "\n\nAllow MarkShot in System Settings → Privacy & Security → Files and Folders."
+        }
+        return text
+    }
+
+    /// A write refused for lack of permission (e.g. a denied Desktop/Documents access prompt), also when
+    /// it is wrapped as an underlying error.
+    static func isNoPermission(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == NSCocoaErrorDomain && ns.code == CocoaError.fileWriteNoPermission.rawValue { return true }
+        if ns.domain == NSPOSIXErrorDomain && (ns.code == Int(EPERM) || ns.code == Int(EACCES)) { return true }
+        if let under = ns.userInfo[NSUnderlyingErrorKey] as? Error { return isNoPermission(under) }
+        return false
     }
 }

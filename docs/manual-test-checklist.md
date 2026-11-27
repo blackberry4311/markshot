@@ -193,7 +193,7 @@ Use a Retina display, plus a 1× display where noted.
 124. Custom location: in ⇧⌘5 → Options choose another folder (e.g. Documents). Come back to MarkShot Settings: the caption names that folder. Capture and close: the file is saved there. A location that no longer exists falls back to the Desktop.
 125. Read-only folder: set the macOS screenshot location to a folder you can't write to (e.g. `defaults write com.apple.screencapture location /System`, then put it back afterwards). Capture and close: a sheet "Couldn’t save the screenshot" shows the reason and the folder, and the window stays open.
 126. Quit with 2 editors open (capture twice), setting on: no prompt, MarkShot quits, and 2 files are written.
-127. Quit with a failing save (read-only folder as in 125) and 2 editors: an alert "Couldn’t save 2 screenshots" shows the first reason; MarkShot keeps running and both editors stay open. With one opened, unedited image and one capture, only the capture's failure is counted.
+127. Quit with a failing save (read-only folder as in 125) and 2 editors: an alert "Couldn’t save 2 screenshots" shows the first reason; MarkShot keeps running and both editors stay open. With one opened, unedited image and one capture, only the capture's failure is counted: the unedited opened image's editor closes; the capture stays open; the alert says 1.
 
 **Share button (Task 3)**
 128. Capture a region and click **Share** in the toolbar: the macOS share picker opens under the button and lists AirDrop, Messages, Mail, Notes… (depending on your setup).
@@ -201,3 +201,4 @@ Use a Retina display, plus a 1× display where noted.
 130. With **Save screenshots when closing the editor** off: share to a service, then close the editor: no close prompt. Open another capture, open the picker and cancel it (Esc), then close: the prompt still appears.
 131. Share with an open text edit: the typed text is in the shared image.
 132. Share a few times, quit and relaunch MarkShot: no `markshot-share-*` folders remain in the temp folder (`ls $TMPDIR`).
+133. First auto-save shows the macOS access prompt ("MarkShot would like to access files in your Desktop folder"). Choose Don't Allow: the failure sheet mentions Privacy & Security → Files and Folders and the window stays open. Allow MarkShot there in System Settings: the next close saves.

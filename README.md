@@ -8,6 +8,8 @@ A lightweight macOS menu bar app for taking a screenshot, annotating it, and pas
   - **⌘C** copies at full Retina resolution.
   - **⌥⌘C** copies at 1×, so the image pastes at the size it looked on screen.
   - **⌘S** saves a PNG.
+  - **Share** opens the macOS share picker (AirDrop, Messages, Mail, Notes…) with the annotated PNG.
+- **Auto-save (optional):** save each screenshot as a PNG when you close its editor, like the macOS screenshot tool.
 
 It is native Swift (SwiftUI + AppKit), with no third-party dependencies. The app is a few MB and starts instantly.
 
@@ -58,6 +60,7 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
   - **Name:** `Screenshot yyyy-MM-dd at HH.mm.ss.png`, with the capture time for captures and the closing time for opened images. If the name is taken, ` (2)`, ` (3)`… is added; nothing is overwritten.
   - **Captures** are always saved, even untouched or already copied. **Opened images** (Open Image…) are saved only if you annotated or cropped them, always as a new file; the original is never changed. Nothing is saved again if you already saved the same content with ⌘S.
   - With it on, closing (⌘W, close button) and quitting save without asking. If a save fails (for example the folder isn't writable), the window stays open and a sheet says why and which folder; on quit, the screenshots that saved close, the ones that didn't stay open, and MarkShot doesn't quit.
+  - The first auto-save to Desktop, Documents or Downloads makes macOS ask for access; you can change it later in System Settings → Privacy & Security → Files and Folders.
   - With it off, closing and quitting ask first when there are changes you haven't copied or saved, as before.
 
 ### Sharing
@@ -115,7 +118,7 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.6). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.7). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
