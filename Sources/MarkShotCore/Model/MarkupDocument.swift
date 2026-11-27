@@ -10,6 +10,8 @@ public struct MarkupDocument: Equatable {
         didSet { if cropRect != oldValue { isDirty = true } }
     }
     public private(set) var isDirty: Bool
+    /// The crop at the last copy or save: nil if never exported, `.some(nil)` if exported uncropped.
+    public private(set) var exportedCropRect: CGRect??
 
     public init(image: CGImage, scale: CGFloat) {
         self.image = image
@@ -17,11 +19,20 @@ public struct MarkupDocument: Equatable {
         self.annotations = []
         self.cropRect = nil
         self.isDirty = false
+        self.exportedCropRect = nil
     }
 
     /// Work that would be lost on close: something changed since the last copy or save, and the document
-    /// has annotations or a crop. (A dirty document that is back to empty and uncropped has nothing to lose.)
-    public var hasUnsavedWork: Bool { isDirty && (!annotations.isEmpty || cropRect != nil) }
+    /// has annotations or a crop, or its crop differs from the one last exported. (A dirty document that is
+    /// back to empty and uncropped has nothing to lose, unless what was exported was cropped.)
+    public var hasUnsavedWork: Bool {
+        isDirty && (!annotations.isEmpty || cropRect != nil || exportedCropChanged)
+    }
+
+    private var exportedCropChanged: Bool {
+        guard let exported = exportedCropRect else { return false }
+        return exported != cropRect
+    }
 
     public var imageSize: CGSize { CGSize(width: image.width, height: image.height) }
 
@@ -59,6 +70,7 @@ public struct MarkupDocument: Equatable {
 
     public mutating func markExported() {
         isDirty = false
+        exportedCropRect = .some(cropRect)
     }
 
     public func nextStepNumber() -> Int {
@@ -71,6 +83,7 @@ public struct MarkupDocument: Equatable {
     public static func == (lhs: MarkupDocument, rhs: MarkupDocument) -> Bool {
         lhs.image === rhs.image && lhs.scale == rhs.scale && lhs.annotations == rhs.annotations
             && lhs.cropRect == rhs.cropRect && lhs.isDirty == rhs.isDirty
+            && lhs.exportedCropRect == rhs.exportedCropRect
     }
 
     private mutating func renumberSteps() {

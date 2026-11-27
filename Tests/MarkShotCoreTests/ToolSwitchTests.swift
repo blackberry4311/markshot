@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import MarkShotCore
 
@@ -27,5 +28,16 @@ import Testing
                 #expect(Tool.shouldClearSelection(from: from, to: to))
             }
         }
+    }
+}
+
+@Suite struct StyleTargetTests {
+    private let r = CGRect(x: 0, y: 0, width: 10, height: 10)
+
+    @Test func styleTargetRules() {
+        #expect(Tool.styleTarget(selectedKind: .highlight(r), current: .arrow) == .highlight)
+        #expect(Tool.styleTarget(selectedKind: nil, current: .highlight) == .highlight)
+        #expect(Tool.styleTarget(selectedKind: .rect(r), current: .highlight) == .rect)
+        #expect(Tool.styleTarget(selectedKind: nil, current: .select) == .select)
     }
 }

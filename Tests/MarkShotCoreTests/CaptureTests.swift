@@ -155,4 +155,24 @@ private func makeTempDir() throws -> URL {
         #expect(top.r > 200 && top.b < 60)
         #expect(bottom.b > 200 && bottom.r < 60)
     }
+
+    @Test func capturePngLoadsFullSizeWithAlpha() throws {
+        // A Retina capture: 144 dpi, 300 × 200 px, semi-transparent (as window captures with shadows are).
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("capture.png")
+        let ctx = CGContext(data: nil, width: 300, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5)
+        ctx.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
+        try Exporter.pngData(ctx.makeImage()!, dpi: 144).write(to: file)
+
+        let r = try ImageLoader.load(file, fallbackScale: 1)
+        #expect(r.image.width == 300 && r.image.height == 200)
+        #expect(r.scale == 2)
+        let alphaBearing: [CGImageAlphaInfo] = [.premultipliedLast, .premultipliedFirst, .last, .first]
+        #expect(alphaBearing.contains(r.image.alphaInfo))
+        let a = TestImage.pixel(r.image, x: 150, y: 100).a
+        #expect(a > 120 && a < 136)
+    }
 }

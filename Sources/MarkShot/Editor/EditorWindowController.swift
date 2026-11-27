@@ -404,18 +404,38 @@ extension EditorWindowController: NSMenuItemValidation {
 /// A key equivalent: the character (ignoring modifiers) plus exact device-independent modifiers.
 @MainActor
 private struct KeyCommand {
-    let key: String
-    let modifiers: NSEvent.ModifierFlags
-    /// For symbols such as "+" that need Shift on some layouts.
-    var ignoresShift = false
+    let chord: KeyChord
     let action: (EditorWindowController) -> Void
 
+    /// `ignoresShift`: for symbols such as "+" that need Shift on some layouts.
+    init(key: String, modifiers: KeyModifiers, ignoresShift: Bool = false,
+         action: @escaping (EditorWindowController) -> Void) {
+        chord = KeyChord(key: key, modifiers: modifiers, ignoresShift: ignoresShift)
+        self.action = action
+    }
+
     func matches(_ event: NSEvent) -> Bool {
-        guard event.charactersIgnoringModifiers?.lowercased() == key else { return false }
-        var flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            .subtracting([.capsLock, .numericPad, .function])
-        if ignoresShift { flags.remove(.shift) }
-        return flags == modifiers
+        guard let held = KeyModifiers(event.modifierFlags) else { return false }
+        return chord.matches(characters: event.charactersIgnoringModifiers, modifiers: held)
+    }
+}
+
+private extension KeyModifiers {
+    /// The device-independent modifiers of an event, ignoring Caps Lock, numeric-pad and function-key flags.
+    /// Nil when another flag (Help) is held: no chord matches then, as before the move to `KeyChord`.
+    init?(_ flags: NSEvent.ModifierFlags) {
+        let flags = flags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
+        let mapped: [(NSEvent.ModifierFlags, KeyModifiers)] = [
+            (.command, .command), (.shift, .shift), (.option, .option), (.control, .control),
+        ]
+        var result: KeyModifiers = []
+        var rest = flags
+        for (flag, modifier) in mapped where flags.contains(flag) {
+            result.insert(modifier)
+            rest.remove(flag)
+        }
+        guard rest.isEmpty else { return nil }
+        self = result
     }
 }
 

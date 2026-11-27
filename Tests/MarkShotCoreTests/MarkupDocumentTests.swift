@@ -106,4 +106,62 @@ struct MarkupDocumentTests {
         #expect(doc.isDirty)
         #expect(!doc.hasUnsavedWork)
     }
+
+    // MARK: - Crop removed after export (v0.3 item 13)
+
+    @Test func removedExportedCropIsUnsaved() {
+        var doc = makeDoc()
+        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
+        doc.markExported()
+        #expect(!doc.hasUnsavedWork)
+        doc.cropRect = nil
+        // The exported image was cropped; the uncropped one has not been copied or saved.
+        #expect(doc.hasUnsavedWork)
+    }
+
+    @Test func undoToExportedStateIsClean() {
+        var doc = makeDoc()
+        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
+        doc.markExported()
+        let snapshot = doc
+        doc.cropRect = nil
+        #expect(doc.hasUnsavedWork)
+        doc = snapshot  // what undo restores
+        #expect(!doc.hasUnsavedWork)
+        #expect(doc == snapshot)
+    }
+
+    @Test func neverExportedCropRemovedIsClean() {
+        var doc = makeDoc()
+        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
+        doc.cropRect = nil
+        #expect(doc.isDirty)
+        #expect(!doc.hasUnsavedWork)  // as in v0.2: nothing was exported, nothing is lost
+    }
+
+    @Test func exportedCropRectRecordsTheExportedCrop() {
+        var doc = makeDoc()
+        #expect(doc.exportedCropRect == nil)  // never exported
+        doc.markExported()
+        #expect(doc.exportedCropRect == .some(nil))  // exported uncropped
+        let crop = CGRect(x: 1, y: 2, width: 30, height: 40)
+        doc.cropRect = crop
+        doc.markExported()
+        #expect(doc.exportedCropRect == .some(crop))
+    }
+
+    @Test func exportedCropRectIsPartOfEquality() {
+        // Same image, annotations, crop and dirty flag; only what was last exported differs.
+        var a = makeDoc()
+        a.cropRect = CGRect(x: 1, y: 2, width: 30, height: 40)
+        a.markExported()
+        a.cropRect = nil
+        var b = MarkupDocument(image: a.image, scale: a.scale)
+        b.cropRect = CGRect(x: 5, y: 5, width: 10, height: 10)
+        b.markExported()
+        b.cropRect = nil
+        #expect(a.cropRect == b.cropRect && a.isDirty == b.isDirty && a.annotations == b.annotations)
+        #expect(a != b)
+        #expect(a.hasUnsavedWork && b.hasUnsavedWork)
+    }
 }

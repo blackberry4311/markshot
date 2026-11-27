@@ -143,6 +143,19 @@ import Testing
         #expect(beyond.g > 200)
     }
 
+    @Test func arrowHeadFlankIsPainted() {
+        // Thick (8 pt) arrow: the head is 32 long (base at x = 58) and ±18.5 wide at its base.
+        var doc = MarkupDocument(image: white(), scale: 1)
+        doc.add(Annotation(kind: .arrow(start: CGPoint(x: 10, y: 50), end: CGPoint(x: 90, y: 50)), style: style(.red)))
+        let img = render(doc)
+        // 12 px off the axis, just past the base: inside the head's flank, well outside the 4 px half-shaft.
+        let flank = TestImage.pixel(img, x: 62, y: 62)
+        #expect(flank.r > 200 && flank.g < 90 && flank.b < 90)
+        // The same distance off the axis at the middle of the shaft: untouched.
+        let beside = TestImage.pixel(img, x: 34, y: 62)
+        #expect(beside.r > 245 && beside.g > 245 && beside.b > 245)
+    }
+
     // MARK: - Text colour (fill must come from the context, not CoreText's default black)
 
     @Test func textFillsInItsColour() {

@@ -21,7 +21,8 @@ public enum MoveClamp {
     /// When the box-clamped move leaves too little outline visible, the move is shortened along the drag
     /// direction, then slid along each axis from there, and the candidate nearest the requested move wins.
     /// The result depends only on the snapshot and `delta`, so dragging past the limit doesn't jitter.
-    /// An outline that already shows too little (e.g. after a crop) is never pushed further out.
+    /// An outline that already shows too little (e.g. after a crop) is never pushed further out: the amount
+    /// it shows at the start becomes the limit, and the move still slides along the free axis.
     public static func clamp(_ delta: CGVector, annotation: Annotation, within area: CGRect, minVisible: CGFloat,
                              scale: CGFloat) -> CGVector {
         let boxed = clamp(delta, bounds: annotation.bounds(scale: scale), within: area, minVisible: minVisible)
@@ -30,13 +31,11 @@ public enum MoveClamp {
         let shownAtStart = visibleLength(outline, in: area)
         func shown(_ d: CGVector) -> CGFloat { visibleLength(outline.map { $0.offset(by: d) }, in: area) }
 
-        let shownBoxed = shown(boxed)
-        if shownBoxed >= needed { return boxed }
-        guard shownAtStart >= needed else {
-            // Already out of range: allow moves that show at least as much as now, hold the rest.
-            return shownBoxed >= shownAtStart ? boxed : .zero
-        }
-        func valid(_ d: CGVector) -> Bool { shown(d) >= needed }
+        // An outline already showing less than needed (e.g. after a crop) must keep at least what it shows now.
+        // The start itself is then valid, so the same shorten-and-slide search applies.
+        let threshold = Swift.min(needed, shownAtStart)
+        if shown(boxed) >= threshold { return boxed }
+        func valid(_ d: CGVector) -> Bool { shown(d) >= threshold }
         let along = furthestValid(from: .zero, toward: boxed, valid: valid)
         let candidates = [
             along,

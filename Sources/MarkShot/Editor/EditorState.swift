@@ -61,7 +61,7 @@ final class EditorState {
 
     /// The tool whose style a colour or width pick updates: the selected annotation's tool, else the current tool.
     private var styleTarget: Tool {
-        selectedAnnotation.map { Tool(kind: $0.kind) } ?? tool
+        Tool.styleTarget(selectedKind: selectedAnnotation?.kind, current: tool)
     }
 
     /// Recolors the selection as one undo step and sets the color for new annotations of its tool

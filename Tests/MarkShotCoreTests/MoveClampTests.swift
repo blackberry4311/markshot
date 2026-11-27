@@ -197,4 +197,34 @@ import Testing
         let back = MoveClamp.clamp(CGVector(dx: -10, dy: 0), annotation: line, within: area, minVisible: 16, scale: 1)
         #expect(back.dx == -10)
     }
+
+    @Test func underVisibleLineKeepsSliding() {
+        // A tall, narrow crop (6 px wide) that shows only 4 px of a thick line, under the 6 px needed.
+        // The box clamp lets x drift +2 outward. The drag is mostly down: the vertical part is taken in
+        // full and the outward drift is dropped, instead of the whole move snapping back to the start.
+        let strip = CGRect(x: 0, y: 0, width: 6, height: 100)
+        let line = Annotation(kind: .line(start: CGPoint(x: 2, y: 50), end: CGPoint(x: 60, y: 50)),
+                              style: AnnotationStyle(color: .red, width: .thick, fontSize: 18))
+        let atStart = MoveClamp.visibleLength([CGPoint(x: 2, y: 50), CGPoint(x: 60, y: 50)], in: strip)
+        #expect(abs(atStart - 4) < 1e-9)
+        let delta = CGVector(dx: 2, dy: 30)
+        #expect(MoveClamp.clamp(delta, bounds: line.bounds(scale: 1), within: strip, minVisible: 16) == delta)
+        let d = MoveClamp.clamp(delta, annotation: line, within: strip, minVisible: 16, scale: 1)
+        #expect(d.dy == 30)
+        let (s, e) = endpoints(line.moved(by: d))
+        #expect(MoveClamp.visibleLength([s, e], in: strip) >= atStart)
+    }
+
+    @Test func slidePathExercised() {
+        // A vertical line dragged far down and to the right. Only the vertical part is limited (≥ 16 px must
+        // stay above the bottom edge); the horizontal part is free. Shortening the whole move along the drag
+        // direction stops short on x too; the axis slide recovers the full horizontal move.
+        let line = Annotation(kind: .line(start: CGPoint(x: 30, y: 10), end: CGPoint(x: 30, y: 90)), style: .default)
+        let d = MoveClamp.clamp(CGVector(dx: 60, dy: 500), annotation: line, within: area, minVisible: 16, scale: 1)
+        // Box clamp gives (60, 76), which shows 14 px. The radial candidate is ≈ (58.4, 74); the slide is (60, 74).
+        #expect(d.dx == 60)
+        #expect(abs(d.dy - 74) < 0.01)
+        let (s, e) = endpoints(line.moved(by: d))
+        #expect(MoveClamp.visibleLength([s, e], in: area) >= 16 - 1e-3)
+    }
 }

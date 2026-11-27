@@ -64,7 +64,9 @@ public enum Exporter {
         return f.string(from: date)
     }
 
-    private static func effectiveCrop(_ doc: MarkupDocument) -> CGRect {
+    /// The crop actually applied: the document's crop clipped to the image and grown to whole pixels, or the
+    /// whole image when there is no crop or it is empty after clipping.
+    static func effectiveCrop(_ doc: MarkupDocument) -> CGRect {
         let bounds = CGRect(origin: .zero, size: doc.imageSize)
         guard let c = doc.cropRect else { return bounds }
         let r = c.standardized.intersection(bounds).integral.intersection(bounds)

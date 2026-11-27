@@ -30,6 +30,11 @@ public enum Tool: CaseIterable, Sendable {
         new != old && new != .select
     }
 
+    /// The tool whose style a colour or width pick updates: the selected annotation's tool, else `current`.
+    public static func styleTarget(selectedKind: AnnotationKind?, current: Tool) -> Tool {
+        selectedKind.map(Tool.init(kind:)) ?? current
+    }
+
     /// The drawing tool that makes annotations of `kind`.
     public init(kind: AnnotationKind) {
         switch kind {

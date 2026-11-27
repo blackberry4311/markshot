@@ -83,4 +83,32 @@ import Testing
         #expect(Exporter.defaultFileName(for: date, timeZone: TimeZone(identifier: "UTC")!)
                 == "Screenshot 2026-11-27 at 14.05.09.png")
     }
+
+    private func square(crop: CGRect?) -> MarkupDocument {
+        var d = MarkupDocument(image: TestImage.solid(width: 100, height: 100, r: 10, g: 20, b: 30), scale: 1)
+        d.cropRect = crop
+        return d
+    }
+
+    @Test func exporterClampsCrop() {
+        // Out of bounds: clipped to the image.
+        let out = square(crop: CGRect(x: -20, y: -20, width: 60, height: 60))
+        #expect(Exporter.effectiveCrop(out) == CGRect(x: 0, y: 0, width: 40, height: 40))
+        let outImage = Exporter.flatten(out, scale: .full)
+        #expect((outImage.width, outImage.height) == (40, 40))
+
+        // Fractional: grown to whole pixels, never cut inside the original.
+        let original = CGRect(x: 10.4, y: 10.6, width: 20.2, height: 20.2)
+        let frac = Exporter.effectiveCrop(square(crop: original))
+        #expect(frac == frac.integral)
+        #expect(frac.contains(original))
+        let fracImage = Exporter.flatten(square(crop: original), scale: .full)
+        #expect((CGFloat(fracImage.width), CGFloat(fracImage.height)) == (frac.width, frac.height))
+
+        // Degenerate (zero width): the whole image.
+        let flat = square(crop: CGRect(x: 30, y: 30, width: 0, height: 50))
+        #expect(Exporter.effectiveCrop(flat) == CGRect(x: 0, y: 0, width: 100, height: 100))
+        let flatImage = Exporter.flatten(flat, scale: .full)
+        #expect((flatImage.width, flatImage.height) == (100, 100))
+    }
 }
