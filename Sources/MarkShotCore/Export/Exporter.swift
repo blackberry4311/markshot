@@ -44,9 +44,11 @@ public enum Exporter {
         let rep = NSBitmapImageRep(cgImage: image)
         rep.size = NSSize(width: CGFloat(image.width) / effectiveScale,
                           height: CGFloat(image.height) / effectiveScale)
+        // PNG first: browser paste targets (e.g. Jira Cloud) take the first image type, and want image/png.
         pb.clearContents()
-        if let tiff = rep.tiffRepresentation { pb.setData(tiff, forType: .tiff) }
+        pb.declareTypes([.png, .tiff], owner: nil)
         pb.setData(pngData(image, dpi: dpi), forType: .png)
+        if let tiff = rep.tiffRepresentation { pb.setData(tiff, forType: .tiff) }
     }
 
     public static func save(_ doc: MarkupDocument, to url: URL) throws {

@@ -37,6 +37,16 @@ final class EditorState {
         tool == .crop ? CGRect(origin: .zero, size: document.imageSize) : document.visibleRect
     }
 
+    /// Annotations that have not been copied or saved since they last changed: closing asks first.
+    var hasUnsavedAnnotations: Bool {
+        document.isDirty && !document.annotations.isEmpty
+    }
+
+    /// Records a copy or save. Not an undo step: it changes no content.
+    func markExported() {
+        document.markExported()
+    }
+
     var selectedAnnotation: Annotation? {
         selection.flatMap { document.annotation(id: $0) }
     }
@@ -60,8 +70,10 @@ final class EditorState {
     }
 
     private func restyleSelection(_ actionName: String, _ change: (inout AnnotationStyle) -> Void) {
-        guard var annotation = selectedAnnotation else { return }
+        guard let original = selectedAnnotation else { return }
+        var annotation = original
         change(&annotation.style)
+        guard annotation != original else { return }  // same style: no undo step, stays clean after export
         apply(actionName) { $0.update(annotation) }
     }
 

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import MarkShotCore
 
 /// One editor window per image: the SwiftUI toolbar above a scroll view whose document view is the canvas.
@@ -9,12 +10,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private static let minContentSize = NSSize(width: 320, height: 200)
 
     let state: EditorState
-    /// The temporary capture file, if this editor came from a capture (deleted on close in a later task).
+    /// The temporary capture file, if this editor came from a capture; deleted on close.
+    /// Nil for Open Image, whose file is the user's and is never deleted.
     var captureURL: URL?
 
     private let scrollView = NSScrollView()
     private let canvas: CanvasNSView
     private let toolbar: NSHostingView<EditorToolbar>
+    private let copiedPill = CopiedPillView()
 
     init(state: EditorState) {
         self.state = state
@@ -29,6 +32,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         window.keyEquivalentHandler = { [weak self] event in self?.handleKeyEquivalent(event) ?? false }
+        toolbar.rootView = EditorToolbar(state: state,
+                                         onCopy: { [weak self] scale in self?.copyImage(scale) },
+                                         onSave: { [weak self] in self?.saveImage() })
 
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -55,7 +61,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     private func makeContentView() -> NSView {
         let container = NSView()
-        for view in [toolbar, scrollView] as [NSView] {
+        for view in [toolbar, scrollView, copiedPill] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
@@ -67,6 +73,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             scrollView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            copiedPill.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 12),
+            copiedPill.centerXAnchor.constraint(equalTo: container.centerXAnchor),
         ])
         return container
     }
@@ -103,23 +111,81 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The single close gate for every route (⌘W, title-bar button, File ▸ Close): an open text edit is
-    /// committed to the document first, so nothing typed is lost before any unsaved-changes check.
+    /// committed to the document first, so nothing typed is lost, then annotations that were not copied or
+    /// saved since they last changed ask Copy & Close / Discard / Cancel in a sheet. The sheet's choice closes
+    /// with `close()`, which does not consult this method again, so the prompt cannot re-enter.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         canvas.commitTextEdit()
-        return true
+        guard state.hasUnsavedAnnotations else { return true }
+        guard sender.attachedSheet == nil else { return false }
+
+        let alert = NSAlert()
+        alert.messageText = "Copy your annotations before closing?"
+        alert.informativeText = "They haven’t been copied or saved since your last change."
+        alert.addButton(withTitle: "Copy & Close")
+        alert.addButton(withTitle: "Discard").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: sender) { [weak self] response in
+            guard let self else { return }
+            switch response {
+            case .alertFirstButtonReturn:
+                self.copyImage(.full)
+                self.window?.close()
+            case .alertSecondButtonReturn:
+                self.window?.close()
+            default:
+                break
+            }
+        }
+        return false
     }
 
     func windowWillClose(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification,
                                                   object: scrollView.contentView)
+        if let captureURL { try? FileManager.default.removeItem(at: captureURL) }
         AppCoordinator.shared.editorDidClose(self)
     }
+
+    // MARK: - Export
+
+    /// Copies the flattened image (PNG + TIFF) and flashes "Copied". An open text edit is committed first.
+    func copyImage(_ scale: ExportScale) {
+        canvas.commitTextEdit()
+        Exporter.copy(state.document, scale: scale)
+        state.markExported()
+        copiedPill.flash()
+    }
+
+    /// Saves a full-resolution PNG through a save sheet (default name, ~/Desktop).
+    func saveImage() {
+        canvas.commitTextEdit()
+        guard let window, window.attachedSheet == nil else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.directoryURL = URL.desktopDirectory
+        panel.nameFieldStringValue = Exporter.defaultFileName(for: Date())
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            do {
+                try Exporter.save(self.state.document, to: url)
+                self.state.markExported()
+            } catch {
+                NSAlert(error: error).beginSheetModal(for: window)
+            }
+        }
+    }
+
+    // Main-menu actions (discoverability only: the shortcuts are in `keyCommands`).
+    @objc func copyFullSize(_ sender: Any?) { copyImage(.full) }
+    @objc func copyOneX(_ sender: Any?) { copyImage(.oneX) }
+    @objc func saveDocument(_ sender: Any?) { saveImage() }
 
     // MARK: - Key equivalents
 
     /// Editor shortcuts handled by the window itself, so they work whatever the main menu contains.
-    /// Later tasks extend this table (copy, save…). Each one commits an open text edit first, so e.g.
-    /// ⌘Z while typing first records the text, then undoes that step.
+    /// Each one commits an open text edit first, so e.g. ⌘Z while typing first records the text, then
+    /// undoes that step, and ⌘C while typing copies the image including that text.
     private static let keyCommands: [KeyCommand] = [
         KeyCommand(key: "z", modifiers: .command) { $0.undo() },
         KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.redo() },
@@ -128,10 +194,13 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         KeyCommand(key: "-", modifiers: .command, ignoresShift: true) { $0.zoomOut(nil) },
         KeyCommand(key: "0", modifiers: .command) { $0.zoomToFit(nil) },
         KeyCommand(key: "w", modifiers: .command) { $0.window?.performClose(nil) },
+        KeyCommand(key: "c", modifiers: .command) { $0.copyImage(.full) },
+        KeyCommand(key: "c", modifiers: [.command, .option]) { $0.copyImage(.oneX) },
+        KeyCommand(key: "s", modifiers: .command) { $0.saveImage() },
     ]
 
     /// While a text edit is open these go to its text view (the main menu has no Cut/Paste/Select All).
-    /// ⌘C is left to the main menu's Copy, which reaches the text view through the responder chain.
+    /// ⌘C is not among them: it commits the edit and copies the image (`keyCommands`).
     private static let textEditingCommands: [KeyCommand] = [
         KeyCommand(key: "x", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.cut(_:))) },
         KeyCommand(key: "v", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.paste(_:))) },

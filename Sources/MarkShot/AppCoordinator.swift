@@ -102,13 +102,16 @@ final class AppCoordinator: NSObject {
         let file = NSMenu(title: "File")
         file.addItem(withTitle: "Open Image…", action: #selector(openImage), keyEquivalent: "o").target = self
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        file.addItem(withTitle: "Save…", action: #selector(EditorWindowController.saveDocument(_:)), keyEquivalent: "s")
         add(file, to: main)
 
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Copy", action: #selector(EditorWindowController.copyFullSize(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Copy 1×", action: #selector(EditorWindowController.copyOneX(_:)), keyEquivalent: "c")
+            .keyEquivalentModifierMask = [.command, .option]
         edit.addItem(withTitle: "Delete", action: #selector(NSText.delete(_:)), keyEquivalent: "")
         add(edit, to: main)
 

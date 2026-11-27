@@ -3,7 +3,7 @@ import MarkShotCore
 
 /// Inline editing of text and callout annotations. Nothing reaches the document until the edit commits:
 /// a new annotation is added by one "Add Text"/"Add Callout" step only if its text is non-empty; an
-/// existing one is updated ("Edit Text") or, when emptied, removed ("Delete Text").
+/// existing one is updated ("Edit Text", only if it changed) or, when emptied, removed ("Delete Text").
 extension CanvasNSView {
     var isEditingText: Bool { textEditor != nil }
 
@@ -61,7 +61,10 @@ extension CanvasNSView {
             state.apply("Delete Text") { $0.remove(id: edited.id) }
             state.selection = nil
         } else {
-            state.apply("Edit Text") { $0.update(edited) }
+            // Unchanged text: no "Edit Text" step, and a copied document stays clean.
+            if edited != state.document.annotation(id: edited.id) {
+                state.apply("Edit Text") { $0.update(edited) }
+            }
             state.selection = edited.id
         }
     }

@@ -53,12 +53,12 @@ import Testing
         #expect(dpiWidth(Exporter.pngData(img, dpi: 144)) == 144)
     }
 
-    @Test func copyWritesPngAndTiff() throws {
+    @Test func copyWritesPngThenTiff() throws {
         let pb = NSPasteboard(name: .init("test-\(UUID())"))
         defer { pb.releaseGlobally() }
         Exporter.copy(doc(scale: 2), scale: .oneX, to: pb)
         let types = pb.types ?? []
-        #expect(types.contains(.png))
+        #expect(types.first == .png)
         #expect(types.contains(.tiff))
         let png = try #require(pb.data(forType: .png))
         let src = try #require(CGImageSourceCreateWithData(png as CFData, nil))

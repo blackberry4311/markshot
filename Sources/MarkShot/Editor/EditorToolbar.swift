@@ -5,8 +5,8 @@ import MarkShotCore
 @MainActor
 struct EditorToolbar: View {
     let state: EditorState
-    /// Nil until export is wired; the buttons show disabled.
-    var onCopy: (() -> Void)?
+    /// Set by the editor window once it exists; the buttons show disabled until then.
+    var onCopy: ((ExportScale) -> Void)?
     var onSave: (() -> Void)?
 
     var body: some View {
@@ -29,9 +29,16 @@ struct EditorToolbar: View {
                 }
             }
             Spacer(minLength: 10)
-            Button { onCopy?() } label: { Label("Copy", systemImage: "doc.on.doc") }
-                .disabled(onCopy == nil)
-                .help("Copy to clipboard (⌘C)")
+            Menu {
+                Button("Copy 1×") { onCopy?(.oneX) }
+            } label: {
+                Label("Copy", systemImage: "doc.on.doc")
+            } primaryAction: {
+                onCopy?(.full)
+            }
+            .fixedSize()
+            .disabled(onCopy == nil)
+            .help("Copy to clipboard (⌘C); the menu has Copy 1× (⌥⌘C)")
             Button { onSave?() } label: { Label("Save", systemImage: "square.and.arrow.down") }
                 .disabled(onSave == nil)
                 .help("Save as PNG (⌘S)")
