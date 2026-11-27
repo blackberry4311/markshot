@@ -410,9 +410,12 @@ final class ThumbnailController {
     }
 
     /// Makes `previous` (the app that was frontmost before MarkShot activated itself) active again, unless that was
-    /// MarkShot or it has quit. MarkShot yields activation first, as cooperative activation (macOS 14) requires.
+    /// MarkShot, it has quit, or MarkShot is no longer active (the user clicked into another app, e.g. while the
+    /// non-modal share picker was open: that app keeps focus). MarkShot yields activation first, as cooperative
+    /// activation (macOS 14) requires.
     private static func handBackFocus(to previous: NSRunningApplication?) {
-        guard let previous, previous != NSRunningApplication.current, !previous.isTerminated else { return }
+        guard NSApp.isActive, let previous, previous != NSRunningApplication.current, !previous.isTerminated
+        else { return }
         NSApp.yieldActivation(to: previous)
         previous.activate(options: [])
     }
