@@ -8,7 +8,7 @@ Setup:
 1. Quit any running MarkShot first (menu bar icon ▸ Quit). A copy that is still running keeps the Ctrl-Shift-4 hotkey, and `open` may just bring that old copy to the front instead of starting the new build.
 2. `scripts/build-app.sh --install && open /Applications/MarkShot.app`.
 3. The bundle id is now `black.markshot.Markshot` (it was `dev.markshot.MarkShot`), so macOS treats this as a new app: expect to grant Screen Recording again on the first capture. The system prompt appears again (a relaunch may be needed).
-4. Optional: `tccutil reset ScreenCapture dev.markshot.MarkShot` removes the stale MarkShot row left in System Settings ▸ Privacy & Security ▸ Screen Recording by the old id.
+4. Optional: remove the stale "MarkShot" row left by the old id in System Settings ▸ Privacy & Security ▸ Screen Recording (select it, then click −). `tccutil` can't do this once the old app is gone; it reports "No such bundle identifier".
 
 Use a Retina display, plus a 1× display where noted.
 
