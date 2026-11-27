@@ -178,4 +178,5 @@ Use a Retina display, plus a 1× display where noted.
 114. With the icon hidden, quit MarkShot (⌘Q in Settings) and launch it by hand: Settings opens. With the icon hidden and Launch at login on, log out and in: MarkShot starts with no window, and its shortcuts work.
 115. Settings… ⌘, from the menu bar menu opens Settings; with an editor focused, MarkShot ▸ Settings… (listed above Quit MarkShot) and ⌘, open it too. Only one Settings window ever exists; it is centred the first time, titled "MarkShot Settings", and can't be resized.
 116. Activation: with an editor open, open Settings then close it: MarkShot keeps its Dock icon and menu bar while the editor is open. With Settings open, close the last editor: Settings stays usable (focusable, ⌘W closes it). With neither open, the Dock icon goes away.
+    - With an editor open, click the Dock icon: the editor comes forward and Settings does not open.
 117. Change shortcuts, the icon setting and Launch at login, quit and relaunch: all are kept.

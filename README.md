@@ -49,9 +49,10 @@ Each capture opens an editor window.
 Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu while an editor is open.
 
 - **Capture shortcuts.** Region, Window and Full Screen each have a shortcut field. Click it and type the new shortcut. **Esc** cancels; **⌫** clears it (so does the × button). A shortcut needs at least one of ⌘, ⌃ or ⌥, and two actions can't share one. While you record, MarkShot's own shortcuts are paused, so pressing the current one doesn't start a capture. If another app already holds a shortcut, a warning says so.
+- A shortcut macOS still owns (for example ⇧⌘5) can't be typed into a recorder until you turn that macOS shortcut off first in System Settings → Keyboard → Keyboard Shortcuts → Screenshots; for ⇧⌘4 and ⇧⌘3 you can use the **Use macOS Screenshot Keys** button instead.
 - **Use macOS Screenshot Keys (⇧⌘4, ⇧⌘3)** sets Region to ⇧⌘4 and Full Screen to ⇧⌘3. macOS keeps these for itself until you turn its own shortcuts off: open System Settings → Keyboard → Keyboard Shortcuts → Screenshots and untick "Save picture of selected area as a file" (⇧⌘4) and "Save picture of screen as a file" (⇧⌘3). Until then a warning under the shortcut names the macOS shortcut, with an **Open Keyboard Settings…** button. The warning goes away when you come back to the Settings window. MarkShot never changes system settings itself.
 - **Launch at login** starts MarkShot when you log in. If macOS asks you to allow it, the window says so and **Open Login Items…** takes you to System Settings → General → Login Items.
-- **Show icon in menu bar** hides or shows the camera icon. With the icon hidden, open MarkShot again from Applications or Spotlight to get Settings back (this also works while it is running). The shortcuts keep working without the icon.
+- **Show icon in menu bar** hides or shows the camera icon. With the icon hidden, open MarkShot again from Applications or Spotlight to get Settings back (this also works while it is running, as long as no editor or Settings window is open; with one open, opening MarkShot again just brings it forward). The shortcuts keep working without the icon.
 
 ### Editor tools
 

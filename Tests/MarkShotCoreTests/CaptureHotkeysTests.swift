@@ -50,6 +50,25 @@ import Testing
         #expect(CaptureHotkeys.defaults.assigning(.regionDefault, to: .region) == .ok(.defaults))
     }
 
+    @Test func assignFreeValidBindingSetsOnlyThatMode() {
+        let binding = HotkeyBinding(keyCode: 13, modifiers: [.command, .option])
+        guard case .ok(let result) = CaptureHotkeys.defaults.assigning(binding, to: .window) else {
+            Issue.record("expected .ok")
+            return
+        }
+        #expect(result.window == binding)
+        #expect(result.region == CaptureHotkeys.defaults.region)
+        #expect(result.fullScreen == CaptureHotkeys.defaults.fullScreen)
+    }
+
+    @Test func keyModifiersEncodeAsSingleInt() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = String(decoding: try encoder.encode(HotkeyBinding.regionDefault), as: UTF8.self)
+        #expect(json.contains("\"modifiers\":10"))
+        #expect(json.contains("\"keyCode\":21"))
+    }
+
     @Test func assignNilClears() {
         guard case .ok(let result) = CaptureHotkeys.defaults.assigning(nil, to: .region) else {
             Issue.record("expected .ok")

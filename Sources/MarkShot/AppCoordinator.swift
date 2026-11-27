@@ -2,7 +2,7 @@ import AppKit
 import UniformTypeIdentifiers
 import MarkShotCore
 
-/// Owns the capture flow, the open editors for the app's lifetime.
+/// Owns the capture flow and the open editors for the app's lifetime.
 @MainActor
 final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder {
     static let shared = AppCoordinator()

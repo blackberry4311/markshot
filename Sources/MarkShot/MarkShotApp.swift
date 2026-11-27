@@ -50,9 +50,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !showsIcon && !launchedAsLoginItem { SettingsWindowController.shared.show() }
     }
 
-    /// Opening the app while it runs (Finder, Spotlight, Dock) shows Settings: the way back when the menu bar
-    /// icon is hidden.
+    /// Opening the app while it runs (Finder, Spotlight, Dock) with no window showing opens Settings: the way
+    /// back when the menu bar icon is hidden. With a window already open (an editor or Settings), return true
+    /// so AppKit brings the existing windows forward instead.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if flag { return true }
         SettingsWindowController.shared.show()
         return false
     }

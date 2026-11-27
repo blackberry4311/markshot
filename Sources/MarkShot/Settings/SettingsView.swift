@@ -55,6 +55,10 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
             if SettingsWindowController.shared.owns(note.object as? NSWindow) { readLaunchAtLogin() }
         }
+        // Refusal messages belong to one recording session: don't show them again when Settings reopens.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+            if SettingsWindowController.shared.owns(note.object as? NSWindow) { messages = [:] }
+        }
         .alert("Couldn’t change Launch at login",
                isPresented: Binding(get: { launchError != nil }, set: { if !$0 { launchError = nil } }),
                actions: { Button("OK") {} },
