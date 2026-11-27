@@ -17,7 +17,12 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     /// The text changed; the canvas re-lays out the editor and redraws.
     var onTextChange: (() -> Void)?
 
-    private let textView = EditorTextView(frame: .zero)
+    /// The root of the text view's TextKit 1 stack. Neither the text view nor the layout manager retains it,
+    /// so the editor does.
+    private let textStorage = NSTextStorage()
+    /// Draws the white halo under each glyph run (see `HaloLayoutManager`).
+    private let haloLayoutManager = HaloLayoutManager()
+    private lazy var textView = makeTextView()
     /// Holds the text view and clips it to the visible area (the crop), in the canvas's coordinates.
     private let clipView = TextClipView(frame: .zero)
     private var appliedLook: Look?
@@ -26,6 +31,7 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
         let fontSize: CGFloat
         let color: PaletteColor
         let isCallout: Bool
+        let haloOutline: CGFloat
     }
 
     init(annotation: Annotation, isNew: Bool) {
@@ -61,7 +67,8 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     func redoTyping() { textView.redoTyping() }
 
     /// Matches the renderer: bold system font at `fontSize × scale` image px shown at `× zoom`, text box
-    /// top-left at `annotation.textFrame`, white on the color for callouts, the color with a white halo for text.
+    /// top-left at `annotation.textFrame`, white on the color for callouts, the color with a white halo for text
+    /// (a stroked outline reaching `2 pt × scale × zoom` beyond the glyphs, like `AnnotationRenderer.drawText`).
     /// `clip` is the visible area in the canvas's view points: the text view is clipped to it.
     func layout(for annotation: Annotation, scale: CGFloat, transform: CanvasTransform, clip: NSRect) {
         if clipView.frame != clip { clipView.frame = clip }
@@ -78,19 +85,18 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = lineHeight
         paragraph.maximumLineHeight = lineHeight
-        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color,
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color,
                                                          .paragraphStyle: paragraph]
-        if !isCallout {
-            let halo = NSShadow()
-            halo.shadowColor = .white
-            halo.shadowBlurRadius = 2 * scale * transform.zoom
-            halo.shadowOffset = .zero
-            attributes[.shadow] = halo
-        }
+        // Callout text has no halo (the renderer fills it only).
+        let haloOutline = isCallout ? 0 : 2 * scale * transform.zoom
         // Restyle only when the look changes, so typing (and marked text from input methods) is left alone.
-        let look = Look(fontSize: fontSize, color: annotation.style.color, isCallout: isCallout)
+        let look = Look(fontSize: fontSize, color: annotation.style.color, isCallout: isCallout, haloOutline: haloOutline)
         if look != appliedLook {
             appliedLook = look
+            haloLayoutManager.haloOutline = haloOutline
+            // Room for the halo inside the text view, so it is not clipped at the view's edges.
+            textView.textContainerInset = NSSize(width: haloOutline, height: haloOutline)
+            textView.needsDisplay = true
             textView.typingAttributes = attributes
             if let storage = textView.textStorage {
                 storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
@@ -101,10 +107,13 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
         let origin = transform.toView(frame.origin)
         // A little extra width so the caret after the last glyph is not clipped.
         let caret = max(2, fontSize * 0.2)
+        // The text starts `inset` inside the view (the halo margin), so the view starts that much earlier and the
+        // glyphs stay exactly at `frame.origin`.
+        let inset = haloOutline
         // Canvas points → the clipping container's coordinates (both flipped).
-        let newFrame = NSRect(x: origin.x - clip.minX, y: origin.y - clip.minY,
-                              width: (frame.width * transform.zoom + caret).rounded(.up),
-                              height: (frame.height * transform.zoom).rounded(.up))
+        let newFrame = NSRect(x: origin.x - clip.minX - inset, y: origin.y - clip.minY - inset,
+                              width: (frame.width * transform.zoom + caret + 2 * inset).rounded(.up),
+                              height: (frame.height * transform.zoom + 2 * inset).rounded(.up))
         if textView.frame != newFrame { textView.frame = newFrame }
     }
 
@@ -124,6 +133,15 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     }
 
     // MARK: - Setup
+
+    /// A TextKit 1 text view drawn through `haloLayoutManager`.
+    private func makeTextView() -> EditorTextView {
+        textStorage.addLayoutManager(haloLayoutManager)
+        let container = NSTextContainer(size: NSSize(width: CGFloat.greatestFiniteMagnitude,
+                                                     height: CGFloat.greatestFiniteMagnitude))
+        haloLayoutManager.addTextContainer(container)
+        return EditorTextView(frame: .zero, textContainer: container)
+    }
 
     private func configureTextView() {
         textView.delegate = self
@@ -157,6 +175,32 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
             container.heightTracksTextView = false
             container.size = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         }
+    }
+}
+
+/// Draws each glyph run twice, like `AnnotationRenderer.drawText`: first stroked in white with a round join at
+/// `2 × haloOutline` line width (the stroke is centred on the glyph edge, so the halo reaches `haloOutline`
+/// beyond it), then filled as usual. Both passes use the same glyphs, positions and text matrix, so the halo
+/// lines up exactly with the glyphs. No halo when `haloOutline` is 0.
+@MainActor
+private final class HaloLayoutManager: NSLayoutManager {
+    var haloOutline: CGFloat = 0
+
+    override func showCGGlyphs(_ glyphs: UnsafePointer<CGGlyph>, positions: UnsafePointer<CGPoint>, count: Int,
+                               font: NSFont, textMatrix: CGAffineTransform,
+                               attributes: [NSAttributedString.Key: Any] = [:], in context: CGContext) {
+        if haloOutline > 0 {
+            context.saveGState()
+            context.textMatrix = textMatrix
+            context.setTextDrawingMode(.stroke)
+            context.setStrokeColor(CGColor(gray: 1, alpha: 1))
+            context.setLineWidth(haloOutline * 2)
+            context.setLineJoin(.round)
+            CTFontDrawGlyphs(font as CTFont, glyphs, positions, count, context)
+            context.restoreGState()
+        }
+        super.showCGGlyphs(glyphs, positions: positions, count: count, font: font, textMatrix: textMatrix,
+                           attributes: attributes, in: context)
     }
 }
 

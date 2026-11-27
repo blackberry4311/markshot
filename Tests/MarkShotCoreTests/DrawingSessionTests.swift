@@ -33,6 +33,36 @@ struct DrawingSessionTests {
         #expect(s.finish()?.kind == .rect(CGRect(x: 10, y: 10, width: 40, height: 40)))
     }
 
+    @Test func shiftSquareAtEdgeStaysSquare() {
+        let image = CGSize(width: 100, height: 100)
+        var r = session(.rect, start: CGPoint(x: 80, y: 80), image: image)
+        r.drag(to: CGPoint(x: 130, y: 120), constrained: true)
+        #expect(r.finish()?.kind == .rect(CGRect(x: 80, y: 80, width: 20, height: 20)))
+        var e = session(.ellipse, start: CGPoint(x: 80, y: 80), image: image)
+        e.drag(to: CGPoint(x: 130, y: 120), constrained: true)
+        #expect(e.finish()?.kind == .ellipse(CGRect(x: 80, y: 80, width: 20, height: 20)))
+    }
+
+    @Test func shiftSquareNegativeDirectionAtEdge() {
+        var s = session(.rect, start: CGPoint(x: 20, y: 20), image: CGSize(width: 100, height: 100))
+        s.drag(to: CGPoint(x: -30, y: -10), constrained: true)
+        #expect(s.finish()?.kind == .rect(CGRect(x: 0, y: 0, width: 20, height: 20)))
+    }
+
+    // Unequal room on the two axes: plain clamping to the image would give a non-square rect.
+    @Test func shiftSquareUnequalRoomStaysSquare() {
+        let image = CGSize(width: 100, height: 100)
+        var r = session(.rect, start: CGPoint(x: 80, y: 50), image: image)
+        r.drag(to: CGPoint(x: 130, y: 120), constrained: true)
+        #expect(r.finish()?.kind == .rect(CGRect(x: 80, y: 50, width: 20, height: 20)))
+        var e = session(.ellipse, start: CGPoint(x: 20, y: 50), image: image)
+        e.drag(to: CGPoint(x: -30, y: 0), constrained: true)
+        #expect(e.finish()?.kind == .ellipse(CGRect(x: 0, y: 30, width: 20, height: 20)))
+        var m = session(.rect, start: CGPoint(x: 50, y: 90), image: image)
+        m.drag(to: CGPoint(x: 0, y: 140), constrained: true)
+        #expect(m.finish()?.kind == .rect(CGRect(x: 40, y: 90, width: 10, height: 10)))
+    }
+
     @Test func shiftSnapsArrow() {
         var s = session(.arrow, start: .zero)
         s.drag(to: CGPoint(x: 100, y: 90), constrained: true)
@@ -59,9 +89,28 @@ struct DrawingSessionTests {
     }
 
     @Test func calloutDefaultBox() {
-        var s = session(.callout, start: CGPoint(x: 100, y: 100), scale: 2)
+        // The 320×120 box fits this image, so it is left where it was clicked.
+        var s = session(.callout, start: CGPoint(x: 100, y: 100), scale: 2, image: CGSize(width: 800, height: 600))
         s.drag(to: CGPoint(x: 101, y: 101), constrained: false)
         #expect(s.finish()?.kind == .callout(box: CGRect(x: 100, y: 100, width: 320, height: 120), tail: CGPoint(x: 180, y: 300), string: ""))
+    }
+
+    @Test func calloutDefaultBoxMovedInside() {
+        var s = session(.callout, start: CGPoint(x: 390, y: 290))
+        s.drag(to: CGPoint(x: 391, y: 291), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 240, y: 240, width: 160, height: 60), tail: CGPoint(x: 280, y: 200), string: ""))
+    }
+
+    @Test func calloutDefaultBoxUnchangedWhenFits() {
+        var s = session(.callout, start: CGPoint(x: 10, y: 10))
+        s.drag(to: CGPoint(x: 11, y: 11), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 10, y: 10, width: 160, height: 60), tail: CGPoint(x: 50, y: 110), string: ""))
+    }
+
+    @Test func calloutDefaultBoxFitsTinyImage() {
+        var s = session(.callout, start: CGPoint(x: 50, y: 20), image: CGSize(width: 100, height: 40))
+        s.drag(to: CGPoint(x: 51, y: 21), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 0, y: 0, width: 100, height: 40), tail: CGPoint(x: 25, y: 0), string: ""))
     }
 
     @Test func calloutDraggedBox() {

@@ -30,13 +30,16 @@ public struct DrawingSession {
         self.constrained = constrained
     }
 
-    /// Normalized rect from start to the current point (square when constrained for rect/ellipse),
-    /// clamped to the image bounds.
+    /// Normalized rect from start to the current point, clamped to the image bounds. When constrained for
+    /// rect/ellipse it is a square: the side is the larger drag dimension, capped at the room left to the
+    /// image edge in the drag direction on each axis, so it stays square at the edge.
     public var currentRect: CGRect {
         var end = current
         if constrained, tool == .rect || tool == .ellipse {
             let dx = current.x - start.x, dy = current.y - start.y
-            let side = max(abs(dx), abs(dy))
+            let roomX = dx < 0 ? start.x : imageSize.width - start.x
+            let roomY = dy < 0 ? start.y : imageSize.height - start.y
+            let side = min(max(abs(dx), abs(dy)), max(0, roomX), max(0, roomY))
             end = CGPoint(x: start.x + (dx < 0 ? -side : side), y: start.y + (dy < 0 ? -side : side))
         }
         let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
@@ -98,13 +101,28 @@ public struct DrawingSession {
         case .step:
             kind = .step(center: start, number: nextStepNumber)
         case .callout:
-            let box = isTiny
-                ? CGRect(x: start.x, y: start.y, width: 160 * scale, height: 60 * scale)
-                : currentRect
-            let tail = CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + 40 * scale)
-            kind = .callout(box: box, tail: tail, string: "")
+            kind = isTiny ? defaultCallout : .callout(box: currentRect, tail: Self.tail(below: currentRect, scale: scale),
+                                                      string: "")
         }
         return Annotation(id: id, kind: kind, style: style)
+    }
+
+    private static func tail(below box: CGRect, scale: CGFloat) -> CGPoint {
+        CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + 40 * scale)
+    }
+
+    /// The callout a click creates: a 160×60 pt box at the click, moved (and, on an image smaller than it,
+    /// shrunk) to lie fully inside the image. The tail hangs below the box, or above it when below would leave
+    /// the image, and is then clamped to the image.
+    private var defaultCallout: AnnotationKind {
+        let w = min(160 * scale, imageSize.width), h = min(60 * scale, imageSize.height)
+        let box = CGRect(x: min(max(start.x, 0), imageSize.width - w),
+                         y: min(max(start.y, 0), imageSize.height - h), width: w, height: h)
+        var tail = Self.tail(below: box, scale: scale)
+        if tail.y > imageSize.height { tail.y = box.minY - 40 * scale }
+        tail.x = min(max(tail.x, 0), imageSize.width)
+        tail.y = min(max(tail.y, 0), imageSize.height)
+        return .callout(box: box, tail: tail, string: "")
     }
 
     private var lineEnd: CGPoint {
