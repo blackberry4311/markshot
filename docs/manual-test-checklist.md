@@ -135,3 +135,12 @@ Use a Retina display, plus a 1× display where noted.
 **Cleanup (Task 5)**
 91. Open the File, Edit and View menus with an editor open: they show Open Image… ⌘O, Close ⌘W, Save… ⌘S; Undo ⌘Z, Redo ⇧⌘Z, Cut ⌘X, Copy ⌘C, Copy 1× ⌥⌘C, Paste ⌘V, Delete (no shortcut), Select All ⌘A; Zoom In ⌘+, Zoom Out ⌘−, Zoom to Fit ⌘0. Zoom In appears once (no separate ⌘= item). Choose each File, Edit and View item from the menu with the canvas focused, and press each shown shortcut: each does what its label says (Cut, Paste and Select All are disabled on the canvas). ⌘= still zooms in, though the menu doesn't show it.
 92. In the Save panel's name field, ⌘A, ⌘X, ⌘V and ⌘C act on the file name (not the image), and File ▸ Save…, Edit ▸ Copy 1× and the View zoom items are disabled while the panel is open. While typing in a text annotation, Edit ▸ Undo and ⌘Z undo the typing, not the document.
+
+## v0.4
+
+**Unsaved rule and capture cleanup (Task 1)**
+93. Annotate, ⌘C, ⌘Z, ⇧⌘Z, then ⌘W: no prompt.
+94. Crop, ⌘C, ⌘Z back to the untouched capture, then ⌘W: no prompt.
+95. Annotate, ⌘C, add one more arrow, then ⌘W: a prompt.
+96. Rule change from item 87: crop an image with no annotations, ⌘C, then remove the crop (crop tool, ⌫, Enter) and ⌘W: no prompt now, because the untouched image has nothing to lose. With an annotation as well, the same steps do prompt; Cancel, ⌘Z (the crop is back, as copied), then ⌘W: no prompt.
+97. Open Image… on a corrupt file named like a capture outside the temp folder (e.g. `echo junk > ~/Desktop/markshot-junk.png`): the alert says "Couldn’t open the image", and the file is still on the Desktop afterwards. Delete it by hand. (A capture whose file fails to load is deleted at once; that path cannot be triggered by hand and is covered by `TempCapturesTests.deleteOnlyCaptures`.)

@@ -18,6 +18,10 @@ final class EditorState {
     var selection: UUID?
     var zoom: ZoomMode = .fit
 
+    /// The content at the last copy or save; nil if never exported. Not part of undo: undo and redo restore
+    /// `document` only, so stepping back to the exported content is clean again.
+    private(set) var exportedContent: DocumentContent?
+
     @ObservationIgnored let undoManager = UndoManager()
 
     init(document: MarkupDocument) {
@@ -38,15 +42,18 @@ final class EditorState {
         tool == .crop ? CGRect(origin: .zero, size: document.imageSize) : document.visibleRect
     }
 
-    /// Annotations or a crop that have not been copied or saved since they last changed: closing asks first.
-    var hasUnsavedWork: Bool { document.hasUnsavedWork }
+    /// Annotations or a crop that differ from what was last copied or saved (or, never exported, any at all):
+    /// closing asks first. See `UnsavedRule`.
+    var hasUnsavedWork: Bool {
+        UnsavedRule.isUnsaved(current: DocumentContent(document), exported: exportedContent)
+    }
 
     /// Bumped after every undo or redo, so views can react to them (not to ordinary edits).
     private(set) var undoRedoCount = 0
 
-    /// Records a copy or save. Not an undo step: it changes no content.
+    /// Records a successful copy or save. Not an undo step: it changes no content.
     func markExported() {
-        document.markExported()
+        exportedContent = DocumentContent(document)
     }
 
     var selectedAnnotation: Annotation? {

@@ -55,4 +55,32 @@ private final class RecordingRunner: ProcessRunning, @unchecked Sendable {
         #expect(url.pathExtension == "png")
         #expect(TempCaptures.removeStale(in: dir) == 1)
     }
+
+    /// v0.4 item 3: only a capture's own file (directly in the temp directory, `markshot-*.png`) is
+    /// deleted when it fails to load. A file opened with Open Image… is never one.
+    @Test func deleteOnlyCaptures() {
+        let tmp = FileManager.default.temporaryDirectory
+        #expect(TempCaptures.isCapture(tmp.appendingPathComponent("markshot-x.png")))
+        #expect(!TempCaptures.isCapture(tmp.appendingPathComponent("other.png")))
+        #expect(!TempCaptures.isCapture(tmp.appendingPathComponent("markshot-x.txt")))
+        #expect(!TempCaptures.isCapture(tmp.appendingPathComponent("sub").appendingPathComponent("markshot-x.png")))
+        #expect(!TempCaptures.isCapture(URL.desktopDirectory.appendingPathComponent("markshot-x.png")))
+    }
+
+    /// v0.4 item 10: a `markshot-*.png` symlink is never followed. The sweep skips it (it is not a regular
+    /// file), and the file it points to, outside the directory, survives.
+    @Test func symlinkTargetSurvives() throws {
+        let fm = FileManager.default
+        let dir = try makeTempDir(); defer { try? fm.removeItem(at: dir) }
+        let outside = try makeTempDir(); defer { try? fm.removeItem(at: outside) }
+        let target = outside.appendingPathComponent("markshot-target.png")
+        try Data([1]).write(to: target)
+        let link = dir.appendingPathComponent("markshot-link.png")
+        try fm.createSymbolicLink(at: link, withDestinationURL: target)
+
+        #expect(TempCaptures.removeStale(in: dir) == 0)
+
+        #expect(fm.fileExists(atPath: target.path))
+        #expect((try? fm.destinationOfSymbolicLink(atPath: link.path)) == target.path)
+    }
 }

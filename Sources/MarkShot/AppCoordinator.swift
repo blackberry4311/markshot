@@ -31,7 +31,14 @@ final class AppCoordinator: NSObject {
             do {
                 guard let url = try await capturer.capture(mode) else { return }  // cancelled
                 let fallbackScale = NSScreen.main?.backingScaleFactor ?? 2
-                try openEditor(url: url, fallbackScale: fallbackScale, captureURL: url)
+                do {
+                    try openEditor(url: url, fallbackScale: fallbackScale, captureURL: url)
+                } catch {
+                    // No editor owns the file, so nothing else would delete it before the next launch.
+                    // Only a capture's own temp file is deleted, never anything else.
+                    if TempCaptures.isCapture(url) { try? FileManager.default.removeItem(at: url) }
+                    throw error
+                }
             } catch {
                 showError(error, otherwise: Self.captureFailedTitle)
             }

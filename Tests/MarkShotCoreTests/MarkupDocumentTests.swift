@@ -16,18 +16,10 @@ struct MarkupDocumentTests {
         doc.annotations.compactMap { if case .step(_, let n) = $0.kind { return n } else { return nil } }
     }
 
-    @Test func newDocumentIsClean() {
+    @Test func newDocumentIsEmpty() {
         let doc = makeDoc()
-        #expect(!doc.isDirty)
+        #expect(DocumentContent(doc).isEmpty)
         #expect(doc.imageSize == CGSize(width: 200, height: 100))
-    }
-
-    @Test func addMarksDirtyAndMarkExportedClears() {
-        var doc = makeDoc()
-        doc.add(Annotation(kind: .rect(CGRect(x: 0, y: 0, width: 5, height: 5)), style: .default))
-        #expect(doc.isDirty)
-        doc.markExported()
-        #expect(!doc.isDirty)
     }
 
     @Test func updateReplacesById() {
@@ -66,102 +58,26 @@ struct MarkupDocumentTests {
         #expect(doc.nextStepNumber() == 3)
     }
 
-    // MARK: - Unsaved work (crop counts)
+    // MARK: - Equality (v0.4: content and image identity only)
 
-    private let crop = CGRect(x: 10, y: 10, width: 50, height: 40)
-
-    @Test func cropOnlyIsUnsaved() {
-        var doc = makeDoc()
-        #expect(!doc.hasUnsavedWork)
-        doc.cropRect = crop
-        #expect(doc.annotations.isEmpty)
-        #expect(doc.hasUnsavedWork)
-    }
-
-    @Test func exportedCropIsSaved() {
-        var doc = makeDoc()
-        doc.cropRect = crop
-        doc.markExported()
-        #expect(!doc.hasUnsavedWork)
-    }
-
-    @Test func undoCropAfterExportIsClean() {
-        var doc = makeDoc()
-        doc.markExported()
-        let snapshot = doc
-        doc.cropRect = crop
-        #expect(doc.hasUnsavedWork)
-        doc = snapshot  // what undo restores
-        #expect(!doc.hasUnsavedWork)
-    }
-
-    @Test func annotationsDirtyStillUnsaved() {
-        var doc = makeDoc()
+    /// Undo skips a change that alters nothing, so equality must not see history: a crop set and removed
+    /// again leaves a document equal to the untouched one.
+    @Test func equalityIgnoresHistory() {
+        let untouched = makeDoc()
+        var doc = untouched
+        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
+        #expect(doc != untouched)
+        doc.cropRect = nil
+        #expect(doc == untouched)
         doc.add(step())
-        #expect(doc.hasUnsavedWork)
-        doc.markExported()
-        #expect(!doc.hasUnsavedWork)
-        // Dirty but empty (the only annotation was removed) and uncropped: nothing to lose, as in v0.1.
         doc.remove(id: doc.annotations[0].id)
-        #expect(doc.isDirty)
-        #expect(!doc.hasUnsavedWork)
+        #expect(doc == untouched)
     }
 
-    // MARK: - Crop removed after export (v0.3 item 13)
-
-    @Test func removedExportedCropIsUnsaved() {
-        var doc = makeDoc()
-        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
-        doc.markExported()
-        #expect(!doc.hasUnsavedWork)
-        doc.cropRect = nil
-        // The exported image was cropped; the uncropped one has not been copied or saved.
-        #expect(doc.hasUnsavedWork)
-    }
-
-    @Test func undoToExportedStateIsClean() {
-        var doc = makeDoc()
-        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
-        doc.markExported()
-        let snapshot = doc
-        doc.cropRect = nil
-        #expect(doc.hasUnsavedWork)
-        doc = snapshot  // what undo restores
-        #expect(!doc.hasUnsavedWork)
-        #expect(doc == snapshot)
-    }
-
-    @Test func neverExportedCropRemovedIsClean() {
-        var doc = makeDoc()
-        doc.cropRect = CGRect(x: 10, y: 10, width: 50, height: 40)
-        doc.cropRect = nil
-        #expect(doc.isDirty)
-        #expect(!doc.hasUnsavedWork)  // as in v0.2: nothing was exported, nothing is lost
-    }
-
-    @Test func exportedCropRectRecordsTheExportedCrop() {
-        var doc = makeDoc()
-        #expect(doc.exportedCropRect == nil)  // never exported
-        doc.markExported()
-        #expect(doc.exportedCropRect == .some(nil))  // exported uncropped
-        let crop = CGRect(x: 1, y: 2, width: 30, height: 40)
-        doc.cropRect = crop
-        doc.markExported()
-        #expect(doc.exportedCropRect == .some(crop))
-    }
-
-    @Test func exportedCropRectIsPartOfEquality() {
-        // Same image, annotations, crop and dirty flag; only what was last exported differs.
-        var a = makeDoc()
-        a.cropRect = CGRect(x: 1, y: 2, width: 30, height: 40)
-        a.markExported()
-        a.cropRect = nil
-        var b = MarkupDocument(image: a.image, scale: a.scale)
-        b.cropRect = CGRect(x: 5, y: 5, width: 10, height: 10)
-        b.markExported()
-        b.cropRect = nil
-        #expect(a.cropRect == b.cropRect && a.isDirty == b.isDirty && a.annotations == b.annotations)
+    @Test func equalityComparesImageIdentity() {
+        let a = makeDoc()
+        let b = makeDoc()  // same pixels, different image
         #expect(a != b)
-        #expect(a.hasUnsavedWork && b.hasUnsavedWork)
+        #expect(a == MarkupDocument(image: a.image, scale: a.scale))
     }
 }

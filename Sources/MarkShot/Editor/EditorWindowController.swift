@@ -153,8 +153,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             guard let self else { return }
             switch response {
             case .alertFirstButtonReturn:
-                self.copyImage(.full)
-                self.window?.close()
+                // Close only once the copy succeeded, so a failed copy never loses the work.
+                if self.copyImage(.full) { self.window?.close() }
             case .alertSecondButtonReturn:
                 self.window?.close()
             default:
@@ -193,14 +193,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Export
 
     /// Copies the flattened image (PNG + TIFF) and flashes "Copied". An open text edit is committed first.
-    func copyImage(_ scale: ExportScale) {
+    /// Only a copy that reached the pasteboard records the export. Returns whether it did.
+    @discardableResult
+    func copyImage(_ scale: ExportScale) -> Bool {
         canvas.commitTextEdit()
-        Exporter.copy(state.document, scale: scale)
+        guard Exporter.copy(state.document, scale: scale) else { return false }
         state.markExported()
         copiedPill.flash()
+        return true
     }
 
-    /// Saves a full-resolution PNG through a save sheet (default name, ~/Desktop).
+    /// Saves a full-resolution PNG through a save sheet (default name, ~/Desktop). Only a save that wrote the
+    /// file records the export.
     func saveImage() {
         canvas.commitTextEdit()
         guard let window, window.attachedSheet == nil else { return }

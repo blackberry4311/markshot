@@ -56,7 +56,7 @@ import Testing
     @Test func copyWritesPngThenTiff() throws {
         let pb = NSPasteboard(name: .init("test-\(UUID())"))
         defer { pb.releaseGlobally() }
-        Exporter.copy(doc(scale: 2), scale: .oneX, to: pb)
+        #expect(Exporter.copy(doc(scale: 2), scale: .oneX, to: pb))  // reports success, so the editor records the export
         let types = pb.types ?? []
         #expect(types.first == .png)
         #expect(types.contains(.tiff))

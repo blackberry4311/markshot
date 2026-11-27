@@ -37,7 +37,9 @@ public enum Exporter {
         return data as Data
     }
 
-    public static func copy(_ doc: MarkupDocument, scale: ExportScale, to pb: NSPasteboard = .general) {
+    /// Puts the flattened image on the pasteboard as PNG and TIFF. Returns whether the PNG was written.
+    @discardableResult
+    public static func copy(_ doc: MarkupDocument, scale: ExportScale, to pb: NSPasteboard = .general) -> Bool {
         let image = flatten(doc, scale: scale)
         let effectiveScale: CGFloat = (scale == .full) ? doc.scale : 1
         let dpi = 72 * effectiveScale
@@ -47,8 +49,9 @@ public enum Exporter {
         // PNG first: browser paste targets (e.g. Jira Cloud) take the first image type, and want image/png.
         pb.clearContents()
         pb.declareTypes([.png, .tiff], owner: nil)
-        pb.setData(pngData(image, dpi: dpi), forType: .png)
+        let wrotePNG = pb.setData(pngData(image, dpi: dpi), forType: .png)
         if let tiff = rep.tiffRepresentation { pb.setData(tiff, forType: .tiff) }
+        return wrotePNG
     }
 
     public static func save(_ doc: MarkupDocument, to url: URL) throws {
