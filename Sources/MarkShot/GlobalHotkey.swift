@@ -10,6 +10,8 @@ final class GlobalHotkey {
     private let handler: () -> Void
     private var hotKeyRef: EventHotKeyRef?
     private var handlerRef: EventHandlerRef?
+    /// False when the handler install or the registration failed (e.g. another app owns the key); nothing is held then.
+    private(set) var isRegistered = false
 
     init(keyCode: UInt32, modifiers: UInt32, handler: @escaping () -> Void) {
         id = Self.nextID
@@ -37,11 +39,19 @@ final class GlobalHotkey {
         if installStatus != noErr || registerStatus != noErr {
             NSLog("MarkShot: global hotkey registration failed (install %d, register %d)",
                   installStatus, registerStatus)
+            release()
+        } else {
+            isRegistered = true
         }
     }
 
-    deinit {
+    deinit { release() }
+
+    /// Releases whatever Carbon resources were acquired. Safe to call twice.
+    private func release() {
         if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
         if let handlerRef { RemoveEventHandler(handlerRef) }
+        hotKeyRef = nil
+        handlerRef = nil
     }
 }

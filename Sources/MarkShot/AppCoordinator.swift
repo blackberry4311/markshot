@@ -1,9 +1,8 @@
 import AppKit
-import Carbon.HIToolbox
 import UniformTypeIdentifiers
 import MarkShotCore
 
-/// Owns the capture flow, the open editors and the global hotkey for the app's lifetime.
+/// Owns the capture flow, the open editors for the app's lifetime.
 @MainActor
 final class AppCoordinator: NSObject, OpenImageResponder {
     static let shared = AppCoordinator()
@@ -11,14 +10,12 @@ final class AppCoordinator: NSObject, OpenImageResponder {
     private let capturer = ScreenCapturer()
     /// The open editor windows, in opening order.
     private(set) var editors: [EditorWindowController] = []
-    private var hotkey: GlobalHotkey?
     private var isCapturing = false
 
     private override init() {
         super.init()
-        hotkey = GlobalHotkey(keyCode: UInt32(kVK_ANSI_4), modifiers: UInt32(controlKey | shiftKey)) { [weak self] in
-            self?.capture(.region)
-        }
+        // Creating the settings registers the saved capture shortcuts; its controller calls `capture(_:)`.
+        _ = AppSettings.shared
     }
 
     // MARK: - Capture and open
