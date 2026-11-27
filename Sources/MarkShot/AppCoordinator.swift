@@ -100,45 +100,50 @@ final class AppCoordinator: NSObject {
 
     // MARK: - Main menu (shown only while the app is .regular)
 
-    /// Minimal main menu; every item is nil-targeted, so it goes to whatever has keyboard focus (a text
-    /// field such as the Save panel's name field handles Cut / Copy / Paste / Select All itself; on the
-    /// canvas, Copy reaches `EditorWindowController.copy(_:)` and Cut / Paste / Select All are disabled).
-    /// While the canvas or the inline text editor has focus, the editor window handles its shortcuts
-    /// before this menu sees them (`EditorWindowController.handleKeyEquivalent`).
+    /// Minimal main menu; every item but Open Image… is nil-targeted, so it goes to whatever has keyboard
+    /// focus (a text field such as the Save panel's name field handles Cut / Copy / Paste / Select All itself;
+    /// on the canvas, Copy reaches `EditorWindowController.copy(_:)` and Cut / Paste / Select All are disabled).
+    /// Titles, actions and key equivalents come from the shortcut table (`Shortcuts.all` for the chords,
+    /// `EditorWindowController.shortcutAction(for:)` for the rest). While the canvas or the inline text editor
+    /// has focus, the editor window handles the same chords before this menu sees them
+    /// (`EditorWindowController.handleKeyEquivalent`).
     private func makeMainMenu() -> NSMenu {
         let main = NSMenu()
 
-        let app = NSMenu(title: "MarkShot")
-        app.addItem(withTitle: "Quit MarkShot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        add(app, to: main)
+        add(menu("MarkShot", [.quit]), to: main)
 
-        let file = NSMenu(title: "File")
-        file.addItem(withTitle: "Open Image…", action: #selector(openImage), keyEquivalent: "o").target = self
-        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        file.addItem(withTitle: "Save…", action: #selector(EditorWindowController.saveDocument(_:)), keyEquivalent: "s")
+        let file = menu("File", [.open, .close, .save])
+        file.items.first?.target = self  // Open Image… goes to the coordinator, not the focus
         add(file, to: main)
 
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        let edit = menu("Edit", [.undo, .redo])
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Copy 1×", action: #selector(EditorWindowController.copyOneX(_:)), keyEquivalent: "c")
-            .keyEquivalentModifierMask = [.command, .option]
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        for command: ShortcutCommand in [.cut, .copy, .copyOneX, .paste] { edit.addItem(menuItem(command)) }
         edit.addItem(withTitle: "Delete", action: #selector(NSText.delete(_:)), keyEquivalent: "")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(menuItem(.selectAll))
         add(edit, to: main)
 
-        let view = NSMenu(title: "View")
-        view.addItem(withTitle: "Zoom In", action: #selector(EditorWindowController.zoomIn(_:)), keyEquivalent: "+")
-        view.addItem(withTitle: "Zoom Out", action: #selector(EditorWindowController.zoomOut(_:)), keyEquivalent: "-")
-        view.addItem(withTitle: "Zoom to Fit", action: #selector(EditorWindowController.zoomToFit(_:)),
-                     keyEquivalent: "0")
-        add(view, to: main)
+        add(menu("View", [.zoomIn, .zoomOut, .zoomToFit]), to: main)
 
         return main
+    }
+
+    private func menu(_ title: String, _ commands: [ShortcutCommand]) -> NSMenu {
+        let menu = NSMenu(title: title)
+        for command in commands { menu.addItem(menuItem(command)) }
+        return menu
+    }
+
+    /// A menu item for a table command, its key equivalent built from the command's menu chord. ⌘= (Zoom In's
+    /// second chord) is not shown: the editor window handles it (`isMenuEquivalent` is false).
+    private func menuItem(_ command: ShortcutCommand) -> NSMenuItem {
+        let action = EditorWindowController.shortcutAction(for: command)
+        let item = NSMenuItem(title: action.menuTitle, action: action.selector, keyEquivalent: "")
+        if let chord = Shortcuts.menuChord(for: command) {
+            item.keyEquivalent = chord.key
+            item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)
+        }
+        return item
     }
 
     private func add(_ submenu: NSMenu, to main: NSMenu) {

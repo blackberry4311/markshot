@@ -2,8 +2,20 @@
 # Build MarkShot.app into build/. Pass --install to also copy it to /Applications.
 set -euo pipefail
 
+usage() { echo "usage: scripts/build-app.sh [--install]"; }
+
+INSTALL=0
+for arg in "$@"; do
+    case "$arg" in
+        --install) INSTALL=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+
 cd "$(dirname "$0")/.."
 
+# One compile; --show-bin-path only prints the path (no build).
 swift build -c release
 BIN_DIR="$(swift build -c release --show-bin-path)"
 
@@ -20,7 +32,7 @@ if [ -z "$ID" ]; then
 fi
 codesign --force --sign "$ID" "$APP"
 
-if [ "${1:-}" = "--install" ]; then
+if [ "$INSTALL" = 1 ]; then
     rm -rf /Applications/MarkShot.app
     cp -R "$APP" /Applications/MarkShot.app
     echo "Installed /Applications/MarkShot.app"

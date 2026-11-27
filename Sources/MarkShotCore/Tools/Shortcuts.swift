@@ -1,0 +1,59 @@
+/// A command reachable by a keyboard shortcut, in the main menu, the editor window, or both.
+public enum ShortcutCommand: String, CaseIterable, Sendable {
+    case quit, open, close, save
+    case undo, redo, cut, copy, copyOneX, paste, selectAll
+    case zoomIn, zoomOut, zoomToFit
+}
+
+/// One key chord bound to a command.
+public struct Shortcut: Equatable, Sendable {
+    public let command: ShortcutCommand
+    public let chord: KeyChord
+    /// Whether the main menu shows this chord as the command's key equivalent. False for an extra chord that
+    /// only the editor window handles (⌘= beside ⌘+), so the menu shows each command once.
+    public let isMenuEquivalent: Bool
+
+    public init(_ command: ShortcutCommand, _ chord: KeyChord, isMenuEquivalent: Bool = true) {
+        self.command = command
+        self.chord = chord
+        self.isMenuEquivalent = isMenuEquivalent
+    }
+}
+
+/// The app's single shortcut table. The main menu takes its key equivalents from it and the editor window
+/// matches key presses against it; what each command does lives in the app (`EditorWindowController.shortcutActions`).
+public enum Shortcuts {
+    public static let all: [Shortcut] = [
+        Shortcut(.quit, KeyChord(key: "q", modifiers: .command)),
+        Shortcut(.open, KeyChord(key: "o", modifiers: .command)),
+        Shortcut(.close, KeyChord(key: "w", modifiers: .command)),
+        Shortcut(.save, KeyChord(key: "s", modifiers: .command)),
+        Shortcut(.undo, KeyChord(key: "z", modifiers: .command)),
+        Shortcut(.redo, KeyChord(key: "z", modifiers: [.command, .shift])),
+        Shortcut(.cut, KeyChord(key: "x", modifiers: .command)),
+        Shortcut(.copy, KeyChord(key: "c", modifiers: .command)),
+        Shortcut(.copyOneX, KeyChord(key: "c", modifiers: [.command, .option])),
+        Shortcut(.paste, KeyChord(key: "v", modifiers: .command)),
+        Shortcut(.selectAll, KeyChord(key: "a", modifiers: .command)),
+        // "+" and "=" share a key, and "+" needs Shift on some layouts: Shift is ignored for both.
+        Shortcut(.zoomIn, KeyChord(key: "+", modifiers: .command, ignoresShift: true)),
+        Shortcut(.zoomIn, KeyChord(key: "=", modifiers: .command, ignoresShift: true), isMenuEquivalent: false),
+        Shortcut(.zoomOut, KeyChord(key: "-", modifiers: .command, ignoresShift: true)),
+        Shortcut(.zoomToFit, KeyChord(key: "0", modifiers: .command)),
+    ]
+
+    /// Every chord bound to `command`, in table order.
+    public static func chords(for command: ShortcutCommand) -> [KeyChord] {
+        all.filter { $0.command == command }.map(\.chord)
+    }
+
+    /// The chord the main menu shows for `command`, if any.
+    public static func menuChord(for command: ShortcutCommand) -> KeyChord? {
+        all.first { $0.command == command && $0.isMenuEquivalent }?.chord
+    }
+
+    /// The command whose chord matches a key press (`characters` ignoring modifiers, exact `modifiers`).
+    public static func command(matching characters: String?, modifiers: KeyModifiers) -> ShortcutCommand? {
+        all.first { $0.chord.matches(characters: characters, modifiers: modifiers) }?.command
+    }
+}

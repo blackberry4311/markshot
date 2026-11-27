@@ -111,7 +111,7 @@ import Testing
     @Test func visibleRectIsCropOrWholeImage() {
         var doc = MarkupDocument(image: TestImage.solid(width: 40, height: 30, r: 255, g: 255, b: 255), scale: 1)
         #expect(doc.visibleRect == CGRect(x: 0, y: 0, width: 40, height: 30))
-        doc.setCrop(CGRect(x: 5, y: 5, width: 10, height: 10))
+        doc.cropRect = CGRect(x: 5, y: 5, width: 10, height: 10)
         #expect(doc.visibleRect == CGRect(x: 5, y: 5, width: 10, height: 10))
     }
 

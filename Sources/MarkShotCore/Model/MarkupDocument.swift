@@ -64,10 +64,6 @@ public struct MarkupDocument: Equatable {
         isDirty = true
     }
 
-    public mutating func setCrop(_ rect: CGRect?) {
-        cropRect = rect
-    }
-
     public mutating func markExported() {
         isDirty = false
         exportedCropRect = .some(cropRect)

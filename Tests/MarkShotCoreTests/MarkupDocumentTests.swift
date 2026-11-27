@@ -73,14 +73,14 @@ struct MarkupDocumentTests {
     @Test func cropOnlyIsUnsaved() {
         var doc = makeDoc()
         #expect(!doc.hasUnsavedWork)
-        doc.setCrop(crop)
+        doc.cropRect = crop
         #expect(doc.annotations.isEmpty)
         #expect(doc.hasUnsavedWork)
     }
 
     @Test func exportedCropIsSaved() {
         var doc = makeDoc()
-        doc.setCrop(crop)
+        doc.cropRect = crop
         doc.markExported()
         #expect(!doc.hasUnsavedWork)
     }
@@ -89,7 +89,7 @@ struct MarkupDocumentTests {
         var doc = makeDoc()
         doc.markExported()
         let snapshot = doc
-        doc.setCrop(crop)
+        doc.cropRect = crop
         #expect(doc.hasUnsavedWork)
         doc = snapshot  // what undo restores
         #expect(!doc.hasUnsavedWork)

@@ -65,7 +65,8 @@ public struct DrawingSession {
         return r.isNull || r.width < Self.minimumDragSize || r.height < Self.minimumDragSize
     }
 
-    /// What `finish()` would return right now (including nil below the minimum size).
+    /// What `finish()` would return right now (including nil below the minimum size). Deliberately an alias
+    /// of `finish()`: drag-time call sites read better asking for the preview than "finishing" every frame.
     public var preview: Annotation? { build() }
 
     public func finish() -> Annotation? { build() }

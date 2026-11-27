@@ -2,11 +2,8 @@ import Testing
 @testable import MarkShotCore
 
 @Suite struct KeyChordTests {
-    // The editor's zoom-in pair: "+" and "=" share a key, and "+" needs Shift on some layouts.
-    private let zoomIn = [
-        KeyChord(key: "+", modifiers: .command, ignoresShift: true),
-        KeyChord(key: "=", modifiers: .command, ignoresShift: true),
-    ]
+    // The editor's zoom-in pair, from the app's shortcut table.
+    private let zoomIn = Shortcuts.chords(for: .zoomIn)
 
     private func zoomInMatches(_ characters: String, _ modifiers: KeyModifiers) -> Bool {
         zoomIn.contains { $0.matches(characters: characters, modifiers: modifiers) }

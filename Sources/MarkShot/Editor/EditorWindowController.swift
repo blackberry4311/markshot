@@ -221,7 +221,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     // Main-menu actions. They reach the controller through the responder chain when nothing closer to the
     // focus handles them: Edit ▸ Copy (`copy:`) is taken by a focused text field, and copies the image at
-    // 2× when the canvas (or a toolbar control) has focus. The shortcuts with canvas focus are `keyCommands`.
+    // 2× when the canvas (or a toolbar control) has focus. The shortcuts with canvas focus are in
+    // `shortcutAction(for:)`.
     @objc func copy(_ sender: Any?) { copyImage(.full) }
     @objc func copyOneX(_ sender: Any?) { copyImage(.oneX) }
     @objc func saveDocument(_ sender: Any?) { saveImage() }
@@ -242,33 +243,54 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Key equivalents
 
-    /// Editor shortcuts handled by the window itself while the canvas or the inline text editor has focus
-    /// (see `handleKeyEquivalent`). Each one commits an open text edit first, so e.g. ⌘C while typing copies
-    /// the image including that text. ⌘Z / ⇧⌘Z while typing are caught earlier by `textEditingCommands`.
-    private static let keyCommands: [KeyCommand] = [
-        KeyCommand(key: "z", modifiers: .command) { $0.undo() },
-        KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.redo() },
-        KeyCommand(key: "+", modifiers: .command, ignoresShift: true) { $0.zoomIn(nil) },
-        KeyCommand(key: "=", modifiers: .command, ignoresShift: true) { $0.zoomIn(nil) },
-        KeyCommand(key: "-", modifiers: .command, ignoresShift: true) { $0.zoomOut(nil) },
-        KeyCommand(key: "0", modifiers: .command) { $0.zoomToFit(nil) },
-        KeyCommand(key: "w", modifiers: .command) { $0.window?.performClose(nil) },
-        KeyCommand(key: "c", modifiers: .command) { $0.copyImage(.full) },
-        KeyCommand(key: "c", modifiers: [.command, .option]) { $0.copyImage(.oneX) },
-        KeyCommand(key: "s", modifiers: .command) { $0.saveImage() },
-    ]
-
-    /// While a text edit is open these go to its text view without committing (the same as the main menu's
-    /// Cut / Paste / Select All would do). ⌘Z / ⇧⌘Z undo and redo typing only; with nothing left they do
-    /// nothing (never the document). ⌘C is not among them: it commits the edit and copies the image
-    /// (`keyCommands`).
-    private static let textEditingCommands: [KeyCommand] = [
-        KeyCommand(key: "z", modifiers: .command) { $0.canvas.textEditor?.undoTyping() },
-        KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.canvas.textEditor?.redoTyping() },
-        KeyCommand(key: "x", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.cut(_:))) },
-        KeyCommand(key: "v", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.paste(_:))) },
-        KeyCommand(key: "a", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.selectAll(_:))) },
-    ]
+    /// What each command of the core shortcut table (`Shortcuts.all`, which holds the chords) does: its main-menu
+    /// item, and how this window handles its chord while the canvas or the inline text editor has focus
+    /// (`handleKeyEquivalent`).
+    /// - `editor`: runs after an open text edit is committed, so e.g. ⌘C while typing copies the image
+    ///   including that text.
+    /// - `textEditing`: while a text edit is open, runs instead of `editor` and without committing; the same
+    ///   as the main menu's Cut / Paste / Select All would do. ⌘Z / ⇧⌘Z undo and redo typing only; with
+    ///   nothing left they do nothing (never the document). ⌘C has none: it commits the edit and copies the image.
+    /// A command with neither (Quit, Open) is left to the main menu.
+    /// Undo / Redo name `CanvasNSView` only to spell the `undo:` / `redo:` selectors; like every item but Open
+    /// they are nil-targeted, so whichever responder has focus (canvas, a text field) handles them.
+    static func shortcutAction(for command: ShortcutCommand) -> ShortcutAction {
+        switch command {
+        case .quit:
+            ShortcutAction("Quit MarkShot", #selector(NSApplication.terminate(_:)))
+        case .open:
+            ShortcutAction("Open Image…", #selector(AppCoordinator.openImage))
+        case .close:
+            ShortcutAction("Close", #selector(NSWindow.performClose(_:)), editor: { $0.window?.performClose(nil) })
+        case .save:
+            ShortcutAction("Save…", #selector(saveDocument(_:)), editor: { $0.saveImage() })
+        case .undo:
+            ShortcutAction("Undo", #selector(CanvasNSView.undo(_:)), editor: { $0.undo() },
+                           textEditing: { $0.canvas.textEditor?.undoTyping() })
+        case .redo:
+            ShortcutAction("Redo", #selector(CanvasNSView.redo(_:)), editor: { $0.redo() },
+                           textEditing: { $0.canvas.textEditor?.redoTyping() })
+        case .cut:
+            ShortcutAction("Cut", #selector(NSText.cut(_:)),
+                           textEditing: { $0.sendToTextEditor(#selector(NSText.cut(_:))) })
+        case .copy:
+            ShortcutAction("Copy", #selector(NSText.copy(_:)), editor: { $0.copyImage(.full) })
+        case .copyOneX:
+            ShortcutAction("Copy 1×", #selector(copyOneX(_:)), editor: { $0.copyImage(.oneX) })
+        case .paste:
+            ShortcutAction("Paste", #selector(NSText.paste(_:)),
+                           textEditing: { $0.sendToTextEditor(#selector(NSText.paste(_:))) })
+        case .selectAll:
+            ShortcutAction("Select All", #selector(NSText.selectAll(_:)),
+                           textEditing: { $0.sendToTextEditor(#selector(NSText.selectAll(_:))) })
+        case .zoomIn:
+            ShortcutAction("Zoom In", #selector(zoomIn(_:)), editor: { $0.zoomIn(nil) })
+        case .zoomOut:
+            ShortcutAction("Zoom Out", #selector(zoomOut(_:)), editor: { $0.zoomOut(nil) })
+        case .zoomToFit:
+            ShortcutAction("Zoom to Fit", #selector(zoomToFit(_:)), editor: { $0.zoomToFit(nil) })
+        }
+    }
 
     private func sendToTextEditor(_ action: Selector) {
         NSApp.sendAction(action, to: window?.firstResponder, from: self)
@@ -296,14 +318,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
-        guard editorHasKeyFocus(for: event) else { return false }
-        if canvas.isEditingText, let command = Self.textEditingCommands.first(where: { $0.matches(event) }) {
-            command.action(self)
+        guard editorHasKeyFocus(for: event), let held = KeyModifiers(event.modifierFlags),
+              let command = Shortcuts.command(matching: event.charactersIgnoringModifiers, modifiers: held)
+        else { return false }
+        let action = Self.shortcutAction(for: command)
+        if canvas.isEditingText, let textEditing = action.textEditing {
+            textEditing(self)
             return true
         }
-        guard let command = Self.keyCommands.first(where: { $0.matches(event) }) else { return false }
+        guard let editor = action.editor else { return false }
         canvas.commitTextEdit()
-        command.action(self)
+        editor(self)
         return true
     }
 
@@ -401,22 +426,32 @@ extension EditorWindowController: NSMenuItemValidation {
     }
 }
 
-/// A key equivalent: the character (ignoring modifiers) plus exact device-independent modifiers.
+/// The app side of one shortcut-table command (see `EditorWindowController.shortcutAction(for:)`).
 @MainActor
-private struct KeyCommand {
-    let chord: KeyChord
-    let action: (EditorWindowController) -> Void
+struct ShortcutAction {
+    let menuTitle: String
+    /// The main-menu item's action, sent nil-targeted to whatever has focus.
+    let selector: Selector
+    let editor: ((EditorWindowController) -> Void)?
+    let textEditing: ((EditorWindowController) -> Void)?
 
-    /// `ignoresShift`: for symbols such as "+" that need Shift on some layouts.
-    init(key: String, modifiers: KeyModifiers, ignoresShift: Bool = false,
-         action: @escaping (EditorWindowController) -> Void) {
-        chord = KeyChord(key: key, modifiers: modifiers, ignoresShift: ignoresShift)
-        self.action = action
+    init(_ menuTitle: String, _ selector: Selector, editor: ((EditorWindowController) -> Void)? = nil,
+         textEditing: ((EditorWindowController) -> Void)? = nil) {
+        self.menuTitle = menuTitle
+        self.selector = selector
+        self.editor = editor
+        self.textEditing = textEditing
     }
+}
 
-    func matches(_ event: NSEvent) -> Bool {
-        guard let held = KeyModifiers(event.modifierFlags) else { return false }
-        return chord.matches(characters: event.charactersIgnoringModifiers, modifiers: held)
+extension NSEvent.ModifierFlags {
+    /// A chord's modifiers as a menu item's `keyEquivalentModifierMask`.
+    init(_ modifiers: KeyModifiers) {
+        self = []
+        if modifiers.contains(.command) { insert(.command) }
+        if modifiers.contains(.shift) { insert(.shift) }
+        if modifiers.contains(.option) { insert(.option) }
+        if modifiers.contains(.control) { insert(.control) }
     }
 }
 

@@ -198,7 +198,7 @@ extension CanvasNSView {
     private func applyCrop() {
         guard gesture == nil else { return }
         let crop = pendingCrop
-        if crop != state.document.cropRect { state.apply("Crop") { $0.setCrop(crop) } }
+        if crop != state.document.cropRect { state.apply("Crop") { $0.cropRect = crop } }
         state.tool = .select
     }
 }
