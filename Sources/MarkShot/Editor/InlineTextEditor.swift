@@ -3,7 +3,8 @@ import MarkShotCore
 
 /// A borderless text view laid over a text or callout annotation while its text is edited.
 /// It owns no document state: the canvas decides what to commit. Enter inserts a newline;
-/// Esc asks the canvas to commit (`onCommit`).
+/// Esc asks the canvas to commit (`onCommit`). Typing has its own undo history, separate from the
+/// document's, which is discarded when the editor is removed.
 @MainActor
 final class InlineTextEditor: NSObject, NSTextViewDelegate {
     /// The annotation as it was when editing began (for a new one, the uncommitted draft).
@@ -15,8 +16,6 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     var onCommit: (() -> Void)?
     /// The text changed; the canvas re-lays out the editor and redraws.
     var onTextChange: (() -> Void)?
-    /// Edit ▸ Undo / Redo chosen while editing (true for redo).
-    var onUndoRedo: ((Bool) -> Void)?
 
     private let textView = EditorTextView(frame: .zero)
     private var appliedLook: Look?
@@ -45,7 +44,14 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 
     func remove() {
         textView.removeFromSuperview()
+        textView.discardTypingUndo()
     }
+
+    /// Undoes the last typing step, if any. Never reaches the document's undo history.
+    func undoTyping() { textView.undoTyping() }
+
+    /// Redoes the last undone typing step, if any.
+    func redoTyping() { textView.redoTyping() }
 
     /// Matches the renderer: bold system font at `fontSize × scale` image px shown at `× zoom`, text box
     /// top-left at `annotation.textFrame`, white on the color for callouts, the color with a white halo for text.
@@ -111,13 +117,14 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 
     private func configureTextView() {
         textView.delegate = self
-        textView.onUndoRedo = { [weak self] redo in self?.onUndoRedo?(redo) }
+        // Re-lay out after a typing undo/redo without relying on it posting a text-change notification.
+        textView.onTypingUndoRedo = { [weak self] in self?.onTextChange?() }
         textView.drawsBackground = false
         textView.isRichText = false
         textView.importsGraphics = false
         textView.usesFontPanel = false
-        // The window's undo manager is the document's; typing must not register steps there.
-        textView.allowsUndo = false
+        // Typing registers on the text view's private undo manager, never on the document's.
+        textView.allowsUndo = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
@@ -138,18 +145,48 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     }
 }
 
-/// Routes the menu's Undo / Redo (nil-targeted, so they reach the first responder) to the canvas,
-/// which commits the edit before undoing. Keyboard ⌘Z never gets here: the window handles it first.
+/// The text view with its own undo manager, so typing never enters the document's history.
+/// The menu's Undo / Redo (nil-targeted, so they reach the first responder) undo typing only; with nothing
+/// left to undo they are disabled and do nothing, rather than falling through to the document.
+/// Keyboard ⌘Z / ⇧⌘Z reach `undoTyping` / `redoTyping` through the window's key commands.
 @MainActor
 private final class EditorTextView: NSTextView {
-    var onUndoRedo: ((Bool) -> Void)?
+    private let typingUndoManager = UndoManager()
+    /// Called after a typing undo or redo actually ran.
+    var onTypingUndoRedo: (() -> Void)?
 
-    @objc func undo(_ sender: Any?) { onUndoRedo?(false) }
+    override var undoManager: UndoManager? { typingUndoManager }
 
-    @objc func redo(_ sender: Any?) { onUndoRedo?(true) }
+    func undoTyping() {
+        guard typingUndoManager.canUndo else { return }
+        typingUndoManager.undo()
+        onTypingUndoRedo?()
+    }
+
+    func redoTyping() {
+        guard typingUndoManager.canRedo else { return }
+        typingUndoManager.redo()
+        onTypingUndoRedo?()
+    }
+
+    func discardTypingUndo() {
+        typingUndoManager.removeAllActions()
+    }
+
+    @objc func undo(_ sender: Any?) { undoTyping() }
+
+    @objc func redo(_ sender: Any?) { redoTyping() }
 
     override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(undo(_:)) || item.action == #selector(redo(_:)) { return true }
-        return super.validateUserInterfaceItem(item)
+        switch item.action {
+        case #selector(undo(_:)):
+            (item as? NSMenuItem)?.title = typingUndoManager.undoMenuItemTitle
+            return typingUndoManager.canUndo
+        case #selector(redo(_:)):
+            (item as? NSMenuItem)?.title = typingUndoManager.redoMenuItemTitle
+            return typingUndoManager.canRedo
+        default:
+            return super.validateUserInterfaceItem(item)
+        }
     }
 }

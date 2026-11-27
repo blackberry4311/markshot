@@ -22,6 +22,8 @@ final class CanvasNSView: NSView {
     static let handleSize: CGFloat = 8
     /// Click tolerance for selecting, in view points.
     static let hitTolerance: CGFloat = 6
+    /// How much of a moved annotation stays on the visible image, per axis, in points (× scale = image px).
+    static let minVisibleOnMove: CGFloat = 16
 
     var state: EditorState {
         didSet { needsDisplay = true }
@@ -30,6 +32,9 @@ final class CanvasNSView: NSView {
     var gesture: Gesture? {
         didSet { needsDisplay = true }
     }
+
+    /// True while a draw, crop, move or resize drag is in progress. Undo and redo do nothing meanwhile.
+    var isGestureActive: Bool { gesture != nil }
 
     /// The text field over the annotation whose text is being edited, if any.
     var textEditor: InlineTextEditor? {

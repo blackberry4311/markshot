@@ -198,8 +198,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Key equivalents
 
     /// Editor shortcuts handled by the window itself, so they work whatever the main menu contains.
-    /// Each one commits an open text edit first, so e.g. ⌘Z while typing first records the text, then
-    /// undoes that step, and ⌘C while typing copies the image including that text.
+    /// Each one commits an open text edit first, so e.g. ⌘C while typing copies the image including that
+    /// text. ⌘Z / ⇧⌘Z while typing are caught earlier by `textEditingCommands`.
     private static let keyCommands: [KeyCommand] = [
         KeyCommand(key: "z", modifiers: .command) { $0.undo() },
         KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.redo() },
@@ -213,9 +213,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         KeyCommand(key: "s", modifiers: .command) { $0.saveImage() },
     ]
 
-    /// While a text edit is open these go to its text view (the main menu has no Cut/Paste/Select All).
-    /// ⌘C is not among them: it commits the edit and copies the image (`keyCommands`).
+    /// While a text edit is open these go to its text view (the main menu has no Cut/Paste/Select All),
+    /// without committing. ⌘Z / ⇧⌘Z undo and redo typing only; with nothing left they do nothing (never
+    /// the document). ⌘C is not among them: it commits the edit and copies the image (`keyCommands`).
     private static let textEditingCommands: [KeyCommand] = [
+        KeyCommand(key: "z", modifiers: .command) { $0.canvas.textEditor?.undoTyping() },
+        KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.canvas.textEditor?.redoTyping() },
         KeyCommand(key: "x", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.cut(_:))) },
         KeyCommand(key: "v", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.paste(_:))) },
         KeyCommand(key: "a", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.selectAll(_:))) },
@@ -225,11 +228,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         NSApp.sendAction(action, to: window?.firstResponder, from: self)
     }
 
+    /// Document undo. Does nothing while a mouse gesture is in progress (the key is still consumed).
     private func undo() {
+        guard !canvas.isGestureActive else { return }
         if state.undoManager.canUndo { state.undoManager.undo() }
     }
 
     private func redo() {
+        guard !canvas.isGestureActive else { return }
         if state.undoManager.canRedo { state.undoManager.redo() }
     }
 

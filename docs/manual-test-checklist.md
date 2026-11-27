@@ -72,3 +72,12 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 51. With H active, pick green and draw a highlight: it is green. Switch to A and draw an arrow: it uses the shared colour (unchanged). Switch back to H: the swatch shows green.
 52. Select an annotation and pick a colour or width: it restyles as one undo step (⌘Z restores it), as in v0.1.
 53. With the Select tool, select a highlight and pick blue: the highlight turns blue. Deselect, then pick H: the swatch shows blue. Pick R: the shared colour is unchanged.
+
+**Drag and typing robustness (Task 3)**
+54. Drag a shape far past each edge of the image: at least 16 pt of it stays visible (all of it on an axis where it is smaller than 16 pt), and clicking that visible part still selects it. Repeat with a crop applied: it is held at the crop's edges. Repeat with a horizontal line: it stays fully inside vertically.
+55. Hold the mouse mid-drag (moving, resizing, drawing, cropping) and press ⌘Z, then ⇧⌘Z: nothing happens, and on release the drag ends normally. With the mouse released, ⌘Z works again.
+56. Type "abc" into a new text and press ⌘Z: the typing is undone and the editor stays open. ⇧⌘Z brings it back. Edit ▸ Undo / Redo while typing do the same and read "Undo Typing" / "Redo Typing".
+57. While typing, press ⌘Z until nothing is left to undo, then press it again: nothing happens (the document is not undone, the editor stays open), and Edit ▸ Undo is disabled.
+58. Type text, commit it (Esc or click outside), then ⌘Z: the whole text is removed in one step, and other annotations are untouched. Edit ▸ Undo reads "Undo Add Text".
+59. Repeat 56–58 with an existing text (double-click to edit): ⌘Z while editing undoes only the typing. After commit, ⌘Z restores the previous text in one step ("Undo Edit Text").
+60. While typing, ⌘C, ⌘S, ⌘W and ⌘+ still commit the text first. After committing and editing again, ⌘Z does not undo typing from the earlier edit.

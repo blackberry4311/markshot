@@ -53,7 +53,11 @@ extension CanvasNSView {
             session.drag(to: clampedToVisible(p), constrained: false)
             self.gesture = .cropping(session)
         case .moving(let original, let start, _):
-            let delta = CGVector(dx: p.x - start.x, dy: p.y - start.y)
+            // Always from the mouse-down snapshot, clamped so part of the annotation stays on the visible image.
+            let scale = state.document.scale
+            let delta = MoveClamp.clamp(CGVector(dx: p.x - start.x, dy: p.y - start.y),
+                                        bounds: original.bounds(scale: scale), within: visibleBounds,
+                                        minVisible: Self.minVisibleOnMove * scale)
             self.gesture = .moving(original: original, start: start, current: original.moved(by: delta))
         case .resizing(let original, let handle, _):
             self.gesture = .resizing(original: original, handle: handle,
@@ -112,6 +116,18 @@ extension CanvasNSView {
         return CGPoint(x: min(max(p.x, r.minX), r.maxX), y: min(max(p.y, r.minY), r.maxY))
     }
 
+    // MARK: - Undo / Redo
+
+    /// Edit ▸ Undo / Redo while the canvas is first responder. Same as the window's own handling,
+    /// except that nothing happens (and the items are disabled) during a mouse gesture.
+    @objc func undo(_ sender: Any?) {
+        if !isGestureActive, state.undoManager.canUndo { state.undoManager.undo() }
+    }
+
+    @objc func redo(_ sender: Any?) {
+        if !isGestureActive, state.undoManager.canRedo { state.undoManager.redo() }
+    }
+
     // MARK: - Keyboard
 
     override func keyDown(with event: NSEvent) {
@@ -159,5 +175,21 @@ extension CanvasNSView {
         let crop = pendingCrop
         state.apply("Crop") { $0.setCrop(crop) }
         state.tool = .select
+    }
+}
+
+extension CanvasNSView: NSMenuItemValidation {
+    /// Undo / Redo are disabled during a gesture and titled like the window's own ("Undo Move").
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(undo(_:)):
+            menuItem.title = state.undoManager.undoMenuItemTitle
+            return !isGestureActive && state.undoManager.canUndo
+        case #selector(redo(_:)):
+            menuItem.title = state.undoManager.redoMenuItemTitle
+            return !isGestureActive && state.undoManager.canRedo
+        default:
+            return true
+        }
     }
 }

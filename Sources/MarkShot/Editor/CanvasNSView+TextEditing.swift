@@ -30,12 +30,6 @@ extension CanvasNSView {
         let editor = InlineTextEditor(annotation: annotation, isNew: isNew)
         editor.onCommit = { [weak self] in self?.commitTextEdit() }
         editor.onTextChange = { [weak self] in self?.syncTextEditor() }
-        editor.onUndoRedo = { [weak self] redo in
-            guard let self else { return }
-            self.commitTextEdit()
-            let undo = self.state.undoManager
-            if redo { if undo.canRedo { undo.redo() } } else if undo.canUndo { undo.undo() }
-        }
         state.selection = isNew ? nil : annotation.id
         textEditor = editor
         editor.install(in: self)
