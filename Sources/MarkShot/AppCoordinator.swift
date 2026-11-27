@@ -91,8 +91,11 @@ final class AppCoordinator: NSObject {
 
     // MARK: - Main menu (shown only while the app is .regular)
 
-    /// Minimal main menu for discoverability; nil-targeted items go through the responder chain.
-    /// Editor shortcuts do not depend on it: `EditorWindowController` handles them itself.
+    /// Minimal main menu; every item is nil-targeted, so it goes to whatever has keyboard focus (a text
+    /// field such as the Save panel's name field handles Cut / Copy / Paste / Select All itself; on the
+    /// canvas, Copy reaches `EditorWindowController.copy(_:)` and Cut / Paste / Select All are disabled).
+    /// While the canvas or the inline text editor has focus, the editor window handles its shortcuts
+    /// before this menu sees them (`EditorWindowController.handleKeyEquivalent`).
     private func makeMainMenu() -> NSMenu {
         let main = NSMenu()
 
@@ -110,10 +113,13 @@ final class AppCoordinator: NSObject {
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Copy", action: #selector(EditorWindowController.copyFullSize(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: "Copy 1×", action: #selector(EditorWindowController.copyOneX(_:)), keyEquivalent: "c")
             .keyEquivalentModifierMask = [.command, .option]
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "Delete", action: #selector(NSText.delete(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         add(edit, to: main)
 
         let view = NSMenu(title: "View")

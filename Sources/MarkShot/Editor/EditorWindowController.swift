@@ -190,16 +190,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    // Main-menu actions (discoverability only: the shortcuts are in `keyCommands`).
-    @objc func copyFullSize(_ sender: Any?) { copyImage(.full) }
+    // Main-menu actions. They reach the controller through the responder chain when nothing closer to the
+    // focus handles them: Edit ▸ Copy (`copy:`) is taken by a focused text field, and copies the image at
+    // 2× when the canvas (or a toolbar control) has focus. The shortcuts with canvas focus are `keyCommands`.
+    @objc func copy(_ sender: Any?) { copyImage(.full) }
     @objc func copyOneX(_ sender: Any?) { copyImage(.oneX) }
     @objc func saveDocument(_ sender: Any?) { saveImage() }
 
     // MARK: - Key equivalents
 
-    /// Editor shortcuts handled by the window itself, so they work whatever the main menu contains.
-    /// Each one commits an open text edit first, so e.g. ⌘C while typing copies the image including that
-    /// text. ⌘Z / ⇧⌘Z while typing are caught earlier by `textEditingCommands`.
+    /// Editor shortcuts handled by the window itself while the canvas or the inline text editor has focus
+    /// (see `handleKeyEquivalent`). Each one commits an open text edit first, so e.g. ⌘C while typing copies
+    /// the image including that text. ⌘Z / ⇧⌘Z while typing are caught earlier by `textEditingCommands`.
     private static let keyCommands: [KeyCommand] = [
         KeyCommand(key: "z", modifiers: .command) { $0.undo() },
         KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.redo() },
@@ -213,9 +215,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         KeyCommand(key: "s", modifiers: .command) { $0.saveImage() },
     ]
 
-    /// While a text edit is open these go to its text view (the main menu has no Cut/Paste/Select All),
-    /// without committing. ⌘Z / ⇧⌘Z undo and redo typing only; with nothing left they do nothing (never
-    /// the document). ⌘C is not among them: it commits the edit and copies the image (`keyCommands`).
+    /// While a text edit is open these go to its text view without committing (the same as the main menu's
+    /// Cut / Paste / Select All would do). ⌘Z / ⇧⌘Z undo and redo typing only; with nothing left they do
+    /// nothing (never the document). ⌘C is not among them: it commits the edit and copies the image
+    /// (`keyCommands`).
     private static let textEditingCommands: [KeyCommand] = [
         KeyCommand(key: "z", modifiers: .command) { $0.canvas.textEditor?.undoTyping() },
         KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.canvas.textEditor?.redoTyping() },
@@ -239,7 +242,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if state.undoManager.canRedo { state.undoManager.redo() }
     }
 
+    /// The editor's own shortcuts apply only to this window's events, with no sheet attached (Save panel,
+    /// close prompt), while the canvas or the inline text editor is first responder. Anything else returns
+    /// false, so the event takes the normal route: the key window, then the main menu, whose nil-targeted
+    /// items go to whatever has focus (e.g. ⌘C in a text field copies its text, not the image).
+    private func editorHasKeyFocus(for event: NSEvent) -> Bool {
+        guard let window, event.window === window, window.attachedSheet == nil else { return false }
+        let responder = window.firstResponder
+        return responder === canvas || canvas.textEditor?.isTextView(responder) == true
+    }
+
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
+        guard editorHasKeyFocus(for: event) else { return false }
         if canvas.isEditingText, let command = Self.textEditingCommands.first(where: { $0.matches(event) }) {
             command.action(self)
             return true
@@ -307,6 +321,19 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
         let center = canvas.transform.toView(centerInImage)
         canvas.scroll(CGPoint(x: center.x - visible.width / 2, y: center.y - visible.height / 2))
+    }
+}
+
+extension EditorWindowController: NSMenuItemValidation {
+    /// Copy, Copy 1× and Save do nothing useful behind a sheet (the Save panel or the close prompt): they
+    /// would copy the image from under the panel, so they are disabled while one is attached.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(copy(_:)), #selector(copyOneX(_:)), #selector(saveDocument(_:)):
+            return window?.attachedSheet == nil
+        default:
+            return true
+        }
     }
 }
 

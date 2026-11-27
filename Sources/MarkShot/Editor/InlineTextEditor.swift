@@ -36,6 +36,9 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 
     var string: String { textView.string }
 
+    /// Whether `responder` is this editor's text view (used to tell when the inline editor has focus).
+    func isTextView(_ responder: NSResponder?) -> Bool { responder === textView }
+
     func install(in view: NSView) {
         view.addSubview(textView)
         textView.window?.makeFirstResponder(textView)

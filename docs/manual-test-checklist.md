@@ -81,3 +81,12 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 58. Type text, commit it (Esc or click outside), then ⌘Z: the whole text is removed in one step, and other annotations are untouched. Edit ▸ Undo reads "Undo Add Text".
 59. Repeat 56–58 with an existing text (double-click to edit): ⌘Z while editing undoes only the typing. After commit, ⌘Z restores the previous text in one step ("Undo Edit Text").
 60. While typing, ⌘C, ⌘S, ⌘W and ⌘+ still commit the text first. After committing and editing again, ⌘Z does not undo typing from the earlier edit.
+
+**Standard Edit menu routing (Task 4)**
+61. Press ⌘S. In the Save panel's name field, ⌘A selects the whole name, ⌘C then ⌘V pastes it at the caret, and ⌘X cuts it. Paste into another app (e.g. TextEdit): the clipboard holds the text, not the image. No "Copied" pill appears, and the image is not copied.
+62. In the Save panel's name field, Edit ▸ Cut / Copy / Paste / Select All act on the field's text. Edit ▸ Copy 1× and File ▸ Save… are disabled while the panel is open. ⌘W, ⌘Z and ⌘+ do not reach the editor behind the panel. Cancel the panel: ⌘C on the canvas copies the image again.
+63. With the canvas focused (click it), ⌘C and Edit ▸ Copy each copy the image at 2× and show the "Copied" pill. ⌥⌘C and Edit ▸ Copy 1× copy at 1×. Paste into Preview (File ▸ New from Clipboard) to check the size.
+64. With the canvas focused, Edit ▸ Cut, Paste and Select All are disabled, and ⌘X / ⌘V / ⌘A do nothing harmful (no annotation is added or removed; at most a beep).
+65. With the canvas focused, ⌘Z, ⇧⌘Z, ⌘W, ⌘+, ⌘−, ⌘0 and ⌘S still work as in v0.1, and Edit ▸ Undo / Redo still read "Undo <action>".
+66. While typing in the inline text editor, ⌘C still commits the text and copies the image (pill shown), and ⌘X / ⌘V / ⌘A act on the typed text. Edit ▸ Copy from the menu while typing copies the selected text (standard text-field behaviour).
+67. Click a toolbar control (e.g. the colour or width picker), then press ⌘C: the image is still copied (through Edit ▸ Copy).
