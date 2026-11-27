@@ -226,6 +226,9 @@ import Testing
                            style: AnnotationStyle(color: .orange, width: .thin, fontSize: 24)))
         doc.add(Annotation(kind: .rect(r(30, 140, 50, 40)), style: style(.black, .thick)))
         doc.add(Annotation(kind: .step(center: p(150, 160), number: 7), style: style(.yellow)))
+        doc.add(Annotation(kind: .line(start: p(20, 190), end: p(180, 185)), style: style(.red, .medium)))
+        doc.add(Annotation(kind: .highlight(r(100, 100, 70, 25)), style: style(.yellow)))
+        doc.add(Annotation(kind: .pixelate(r(90, 135, 40, 30)), style: style(.black)))
         return doc
     }
 

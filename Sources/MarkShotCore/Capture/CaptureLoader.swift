@@ -6,6 +6,8 @@ public enum CaptureLoader {
     /// is deleted when `isCapture` says it is a capture's own temp file (never any other file), and the load
     /// error is rethrown. A file that loads is kept: the caller's editor owns it from then on.
     /// `isCapture` is injectable so a test can use its own temporary directory.
+    /// The default `isCapture` assumes the capturer writes to the default temp directory; a capturer with a
+    /// custom directory keeps its unreadable files (the safe direction).
     public static func captureAndLoad(
         _ mode: CaptureMode, capturer: ScreenCapturer, fallbackScale: CGFloat,
         isCapture: (URL) -> Bool = { TempCaptures.isCapture($0) }

@@ -143,7 +143,7 @@ Use a Retina display, plus a 1× display where noted.
 94. Crop, ⌘C, ⌘Z back to the untouched capture, then ⌘W: no prompt.
 95. Annotate, ⌘C, add one more arrow, then ⌘W: a prompt.
 96. Rule change from item 87: crop an image with no annotations, ⌘C, then remove the crop (crop tool, ⌫, Enter) and ⌘W: no prompt now, because the untouched image has nothing to lose. With an annotation as well, the same steps do prompt; Cancel, ⌘Z (the crop is back, as copied), then ⌘W: no prompt.
-97. Open Image… on a corrupt file named like a capture outside the temp folder (e.g. `echo junk > ~/Desktop/markshot-junk.png`): the alert says "Couldn’t open the image", and the file is still on the Desktop afterwards. Delete it by hand. (A capture whose file fails to load is deleted at once; that path cannot be triggered by hand and is covered by `TempCapturesTests.deleteOnlyCaptures`.)
+97. Open Image… on a corrupt file named like a capture outside the temp folder (e.g. `echo junk > ~/Desktop/markshot-junk.png`): the alert says "Couldn’t open the image", and the file is still on the Desktop afterwards. Delete it by hand. (A capture whose file fails to load is deleted at once; that path cannot be triggered by hand and is covered by `TempCapturesTests.deleteOnlyCaptures` and `CaptureLoaderTests.unreadableCaptureIsDeleted`.)
 
 **Callout tail placement (Task 2)**
 98. Crop to a short, wide strip about 80 pt tall (between 60 and 100), then click the callout tool within its top 30 pt: the callout's tail points sideways (right, or left near the right edge), not below, instead of vanishing, and the tail stays inside the crop. In a crop too small for the box and any tail, the callout shows no tail: for example, a crop about 150×80 pt.
