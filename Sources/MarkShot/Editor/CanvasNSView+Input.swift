@@ -89,6 +89,14 @@ extension CanvasNSView {
         }
     }
 
+    /// Abandons an in-progress draw, crop, move or resize drag: its transient state is discarded, nothing
+    /// reaches the document or the pending crop, and the canvas redraws. The rest of that drag (further
+    /// drags, the mouse-up) is then ignored. Esc does this first; so does the window losing key status,
+    /// which may swallow the mouse-up.
+    func cancelGesture() {
+        gesture = nil  // `didSet` redraws
+    }
+
     /// Handle of the selection first, then the topmost annotation under the click; otherwise deselect.
     private func beginSelectGesture(at p: CGPoint) {
         let doc = state.document
@@ -150,7 +158,7 @@ extension CanvasNSView {
                     return
                 }
             case kVK_Escape:
-                gesture = nil
+                cancelGesture()
                 if state.tool == .crop {
                     state.tool = .select  // leaving the tool discards the pending crop
                 } else {

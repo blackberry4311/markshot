@@ -40,7 +40,7 @@ public struct ScreenCapturer: Sendable {
 
     /// Returns the captured PNG, or nil if the user cancelled.
     public func capture(_ mode: CaptureMode) async throws -> URL? {
-        let output = directory.appendingPathComponent("markshot-\(UUID().uuidString).png")
+        let output = directory.appendingPathComponent("\(TempCaptures.prefix)\(UUID().uuidString).png")
         let code = try await runner.run(URL(fileURLWithPath: "/usr/sbin/screencapture"),
                                         mode.arguments(output: output))
         if FileManager.default.fileExists(atPath: output.path) { return output }

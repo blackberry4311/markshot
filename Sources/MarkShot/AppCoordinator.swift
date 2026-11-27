@@ -33,7 +33,7 @@ final class AppCoordinator: NSObject {
                 let fallbackScale = NSScreen.main?.backingScaleFactor ?? 2
                 try openEditor(url: url, fallbackScale: fallbackScale, captureURL: url)
             } catch {
-                showError("Couldn’t capture the screen", error)
+                showError(error, otherwise: Self.captureFailedTitle)
             }
         }
     }
@@ -47,7 +47,7 @@ final class AppCoordinator: NSObject {
         do {
             try openEditor(url: url, fallbackScale: 1, captureURL: nil)
         } catch {
-            showError("Couldn’t open the image", error)
+            showError(error, otherwise: Self.openFailedTitle)
         }
     }
 
@@ -73,11 +73,20 @@ final class AppCoordinator: NSObject {
         if editors.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
 
-    private func showError(_ title: String, _ error: Error) {
+    private static let openFailedTitle = "Couldn’t open the image"
+    private static let captureFailedTitle = "Couldn’t capture the screen"
+
+    /// The title names what failed: reading the image (a captured or an opened file) or the capture itself;
+    /// any other error gets `otherwise`, the title for the flow it came from.
+    private func showError(_ error: Error, otherwise fallbackTitle: String) {
         NSApp.activate()
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = title
+        switch error {
+        case is ImageLoadError: alert.messageText = Self.openFailedTitle
+        case is CaptureError: alert.messageText = Self.captureFailedTitle
+        default: alert.messageText = fallbackTitle
+        }
         switch error {
         case CaptureError.failed(let code):
             alert.informativeText = "screencapture exited with code \(code)."

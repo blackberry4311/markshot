@@ -47,6 +47,12 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     /// Whether `responder` is this editor's text view (used to tell when the inline editor has focus).
     func isTextView(_ responder: NSResponder?) -> Bool { responder === textView }
 
+    /// Gives the text view keyboard focus back (e.g. after a toolbar click), keeping the insertion point.
+    func focus() {
+        guard let window = textView.window, window.firstResponder !== textView else { return }
+        window.makeFirstResponder(textView)
+    }
+
     func install(in view: NSView) {
         clipView.addSubview(textView)
         view.addSubview(clipView)

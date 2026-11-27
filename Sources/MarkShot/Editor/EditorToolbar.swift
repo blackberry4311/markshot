@@ -8,38 +8,41 @@ struct EditorToolbar: View {
     /// Set by the editor window once it exists; the buttons show disabled until then.
     var onCopy: ((ExportScale) -> Void)?
     var onSave: (() -> Void)?
+    /// Runs after every toolbar action; the editor window uses it to hand keyboard focus back to the
+    /// canvas (or an open text edit), so the editor's shortcuts keep working after a toolbar click.
+    var onAction: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 2) {
                 ForEach(Tool.allCases, id: \.self) { tool in
-                    ToolButton(tool: tool, isSelected: state.tool == tool) { state.tool = tool }
+                    ToolButton(tool: tool, isSelected: state.tool == tool) { perform { state.tool = tool } }
                 }
             }
             Divider().frame(height: 20)
             HStack(spacing: 4) {
                 ForEach(PaletteColor.allCases, id: \.self) { color in
-                    SwatchButton(color: color, isSelected: state.displayedStyle.color == color) { state.setColor(color) }
+                    SwatchButton(color: color, isSelected: state.displayedStyle.color == color) { perform { state.setColor(color) } }
                 }
             }
             Divider().frame(height: 20)
             HStack(spacing: 2) {
                 ForEach(StrokeWidth.allCases, id: \.self) { width in
-                    WidthButton(width: width, isSelected: state.displayedStyle.width == width) { state.setWidth(width) }
+                    WidthButton(width: width, isSelected: state.displayedStyle.width == width) { perform { state.setWidth(width) } }
                 }
             }
             Spacer(minLength: 10)
             Menu {
-                Button("Copy 1×") { onCopy?(.oneX) }
+                Button("Copy 1×") { perform { onCopy?(.oneX) } }
             } label: {
                 Label("Copy", systemImage: "doc.on.doc")
             } primaryAction: {
-                onCopy?(.full)
+                perform { onCopy?(.full) }
             }
             .fixedSize()
             .disabled(onCopy == nil)
             .help("Copy to clipboard (⌘C); the menu has Copy 1× (⌥⌘C)")
-            Button { onSave?() } label: { Label("Save", systemImage: "square.and.arrow.down") }
+            Button { perform { onSave?() } } label: { Label("Save", systemImage: "square.and.arrow.down") }
                 .disabled(onSave == nil)
                 .help("Save as PNG (⌘S)")
         }
@@ -49,6 +52,12 @@ struct EditorToolbar: View {
         .frame(maxWidth: .infinity)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// Every toolbar action goes through here, so it ends with `onAction`.
+    private func perform(_ action: () -> Void) {
+        action()
+        onAction?()
     }
 }
 

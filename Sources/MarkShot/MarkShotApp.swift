@@ -22,6 +22,9 @@ struct MarkShotApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Captures left behind by a run that crashed or was killed. Done before the coordinator exists,
+        // so no capture of this run can be in progress yet.
+        TempCaptures.removeStale(in: FileManager.default.temporaryDirectory)
         // Create the coordinator at launch so the global hotkey is registered before the menu is opened.
         _ = AppCoordinator.shared
     }

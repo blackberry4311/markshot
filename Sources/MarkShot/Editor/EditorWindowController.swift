@@ -20,11 +20,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private let copiedPill = CopiedPillView()
     /// The document's crop when the window was last sized for it; a change means a crop apply, undo or redo.
     private var fittedCrop: CGRect?
+    /// The image rect the canvas was last laid out for by `observeVisibleRect`.
+    private var laidOutVisibleRect: CGRect
 
     init(state: EditorState) {
         self.state = state
         canvas = CanvasNSView(state: state)
         toolbar = NSHostingView(rootView: EditorToolbar(state: state))
+        laidOutVisibleRect = state.visibleImageRect
 
         let window = EditorWindow(contentRect: NSRect(origin: .zero, size: Self.minContentSize),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -36,7 +39,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         window.keyEquivalentHandler = { [weak self] event in self?.handleKeyEquivalent(event) ?? false }
         toolbar.rootView = EditorToolbar(state: state,
                                          onCopy: { [weak self] scale in self?.copyImage(scale) },
-                                         onSave: { [weak self] in self?.saveImage() })
+                                         onSave: { [weak self] in self?.saveImage() },
+                                         onAction: { [weak self] in self?.focusEditor() })
 
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -160,6 +164,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         return false
     }
 
+    /// A drag whose mouse-up went to another app (⌘-Tab, a notification, a sheet) would otherwise stay
+    /// in progress and block undo; cancel it as Esc would.
+    func windowDidResignKey(_ notification: Notification) {
+        canvas.cancelGesture()
+    }
+
     func windowWillClose(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification,
                                                   object: scrollView.contentView)
@@ -215,6 +225,20 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     @objc func copy(_ sender: Any?) { copyImage(.full) }
     @objc func copyOneX(_ sender: Any?) { copyImage(.oneX) }
     @objc func saveDocument(_ sender: Any?) { saveImage() }
+
+    /// After every toolbar action: hands keyboard focus back to the editor, so its shortcuts
+    /// (`handleKeyEquivalent`) keep working even if a toolbar control took focus (Full Keyboard Access).
+    /// While an inline text edit is open its text view gets focus instead of the canvas, so e.g. picking
+    /// a colour while typing doesn't end the edit. Nothing changes while a sheet (Save panel, close
+    /// prompt) is attached.
+    private func focusEditor() {
+        guard let window, window.attachedSheet == nil else { return }
+        if let editor = canvas.textEditor {
+            editor.focus()
+        } else if window.firstResponder !== canvas {
+            window.makeFirstResponder(canvas)
+        }
+    }
 
     // MARK: - Key equivalents
 
@@ -292,19 +316,27 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// Re-lays out the canvas whenever the shown part of the image changes (crop applied or undone,
     /// crop tool chosen or left). Only a change to the document's crop (apply, undo, redo) also refits
     /// the window; choosing or leaving the crop tool does not.
+    /// Reads just the crop and the tool, which `visibleImageRect` derives from. `document` is a value
+    /// type, so Observation still reports every document edit here; edits that leave the shown rect
+    /// unchanged (annotations, export marks) are filtered out and do no work.
     private func observeVisibleRect() {
         withObservationTracking {
-            _ = state.visibleImageRect
             _ = state.document.cropRect
+            _ = state.tool
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 let crop = self.state.document.cropRect
-                if crop != self.fittedCrop {
+                let visible = self.state.visibleImageRect
+                let cropChanged = crop != self.fittedCrop
+                if cropChanged {
                     self.fittedCrop = crop
                     self.fitWindowToCrop()
                 }
-                self.layoutCanvas()
+                if cropChanged || visible != self.laidOutVisibleRect {
+                    self.laidOutVisibleRect = visible
+                    self.layoutCanvas()
+                }
                 self.observeVisibleRect()
             }
         }
