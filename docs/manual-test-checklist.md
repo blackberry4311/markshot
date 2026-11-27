@@ -22,7 +22,7 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 11. Shift while dragging makes rect and ellipse square and snaps arrow and line to 45°.
 12. Select tool (V): click selects, dragging the body moves, dragging a handle resizes (including past the opposite corner), ⌫ deletes, Esc deselects.
 13. Each drag undoes in one step with ⌘Z, and ⇧⌘Z redoes. Undo and redo restore step numbers (e.g. after deleting step 2 of 3).
-14. Changing color or width with a selection restyles it as one undo step, and new annotations use the new style. **New:** clicking the color that is already selected adds no undo step.
+14. Changing color or width with a selection restyles it as one undo step, and new annotations in the same style group (the highlighter, or all other tools) use the new style. **New:** clicking the color that is already selected adds no undo step.
 15. Pixelate makes text under it unreadable.
 16. **New:** on a full-screen Retina capture, dragging over or near a pixelate region (drawing or moving shapes) feels responsive, with no visible lag.
 17. **New:** shapes' drop shadow falls *below* the shapes (offset downward) on a 1× display and on Retina, in the editor and in the exported PNG.
@@ -39,7 +39,7 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 26. **New:** double-click an existing text and click away without changing it. No "Edit Text" undo step is added.
 27. While editing, ⌫, letters (t, r, v) and Enter edit the text only. ⌘A, ⌘X and ⌘V work in the text. **Changed:** ⌘C while editing now commits the text and copies the *image* (it no longer copies the selected text).
 28. While editing, pick another color: the text recolors and keeps the new color after commit.
-29. While editing, ⌘Z commits then undoes; ⌘+ / ⌘0 commit the text first, then zoom.
+29. While editing, ⌘Z undoes the typing (see 56–60); ⌘+ / ⌘0 commit the text first, then zoom.
 30. Crop (K): drag a rect. Outside is dimmed 50%. Enter applies it and the canvas shows the cropped area, fitted, with annotations in place.
 31. ⌘Z undoes the crop, and ⇧⌘Z redoes it.
 32. With a crop applied, press K: the full image shows with the crop outlined. A new rect plus Enter re-crops, and Esc leaves it unchanged.
@@ -67,14 +67,14 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 ## v0.2
 
 **Per-tool highlight colour, toolbar follows selection (Task 2)**
-49. Pick H: the swatch shows yellow. Pick R: it shows the previous shared colour.
+49. With nothing selected, pick H: the swatch shows yellow. Pick R: it shows the previous shared colour.
 50. Select a blue arrow while red is current: the swatch shows blue, and deselecting shows red.
-51. With H active, pick green and draw a highlight: it is green. Switch to A and draw an arrow: it uses the shared colour (unchanged). Switch back to H: the swatch shows green.
+51. Draw a red arrow (it stays selected) and pick blue right away: the arrow turns blue, as in v0.1. Draw another arrow, press H and pick green: the arrow is deselected and stays as it was, the swatch shows green, and a new highlight is green. Switch to A: nothing is selected and the swatch shows the shared colour (unchanged). Switch back to H: the swatch shows green. Select an annotation and press V (Select): it stays selected.
 52. Select an annotation and pick a colour or width: it restyles as one undo step (⌘Z restores it), as in v0.1.
 53. With the Select tool, select a highlight and pick blue: the highlight turns blue. Deselect, then pick H: the swatch shows blue. Pick R: the shared colour is unchanged.
 
 **Drag and typing robustness (Task 3)**
-54. Drag a shape far past each edge of the image: at least 16 pt of it stays visible (all of it on an axis where it is smaller than 16 pt), and clicking that visible part still selects it. Repeat with a crop applied: it is held at the crop's edges. Repeat with a horizontal line: it stays fully inside vertically.
+54. Drag a shape far past each edge of the image: at least 16 pt of it stays visible (all of it on an axis where it is smaller than 16 pt), and clicking that visible part still selects it. Repeat with a crop applied: it is held at the crop's edges. Repeat with a horizontal line: it stays fully inside vertically. Draw an arrow from bottom-left to top-right and drag it hard toward the bottom-right corner: part of the arrow itself (not just its bounding box) stays visible, and clicking that part selects it. Same with a large ellipse: part of its outline stays visible.
 55. Hold the mouse mid-drag (moving, resizing, drawing, cropping) and press ⌘Z, then ⇧⌘Z: nothing happens, and on release the drag ends normally. With the mouse released, ⌘Z works again.
 56. Type "abc" into a new text and press ⌘Z: the typing is undone and the editor stays open. ⇧⌘Z brings it back. Edit ▸ Undo / Redo while typing do the same and read "Undo Typing" / "Redo Typing".
 57. While typing, press ⌘Z until nothing is left to undo, then press it again: nothing happens (the document is not undone, the editor stays open), and Edit ▸ Undo is disabled.
@@ -84,12 +84,12 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 
 **Standard Edit menu routing (Task 4)**
 61. Press ⌘S. In the Save panel's name field, ⌘A selects the whole name, ⌘C then ⌘V pastes it at the caret, and ⌘X cuts it. Paste into another app (e.g. TextEdit): the clipboard holds the text, not the image. No "Copied" pill appears, and the image is not copied.
-62. In the Save panel's name field, Edit ▸ Cut / Copy / Paste / Select All act on the field's text. Edit ▸ Copy 1× and File ▸ Save… are disabled while the panel is open. ⌘W, ⌘Z and ⌘+ do not reach the editor behind the panel. Cancel the panel: ⌘C on the canvas copies the image again.
+62. In the Save panel's name field, Edit ▸ Cut / Copy / Paste / Select All act on the field's text. Edit ▸ Copy 1× and File ▸ Save… are disabled while the panel is open. ⌘W, ⌘Z and ⌘+ do not reach the editor behind the panel, and View ▸ Zoom In / Zoom Out / Zoom to Fit are disabled. Cancel the panel: ⌘C on the canvas copies the image again.
 63. With the canvas focused (click it), ⌘C and Edit ▸ Copy each copy the image at 2× and show the "Copied" pill. ⌥⌘C and Edit ▸ Copy 1× copy at 1×. Paste into Preview (File ▸ New from Clipboard) to check the size.
 64. With the canvas focused, Edit ▸ Cut, Paste and Select All are disabled, and ⌘X / ⌘V / ⌘A do nothing harmful (no annotation is added or removed; at most a beep).
 65. With the canvas focused, ⌘Z, ⇧⌘Z, ⌘W, ⌘+, ⌘−, ⌘0 and ⌘S still work as in v0.1, and Edit ▸ Undo / Redo still read "Undo <action>".
 66. While typing in the inline text editor, ⌘C still commits the text and copies the image (pill shown), and ⌘X / ⌘V / ⌘A act on the typed text. Edit ▸ Copy from the menu while typing copies the selected text (standard text-field behaviour).
-67. Click a toolbar control (e.g. the colour or width picker), then press ⌘C: the image is still copied (through Edit ▸ Copy).
+67. With the canvas focused, click a colour swatch, then press ⌘C: the image is still copied (pill shown). Clicking a swatch doesn't take focus, so ⌘C goes through the canvas.
 
 **Crop polish (Task 5)**
 68. Crop an image with no annotations, then ⌘W: the close prompt appears. Cancel, press ⌘C, then ⌘W: the window closes with no prompt. Crop again (no annotations) and press ⌘Q: "Quit anyway?" appears.
@@ -97,6 +97,6 @@ Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Gran
 70. Choose the crop tool and leave it (Esc or another tool) without applying: the window does not resize. Repeat with a crop applied: still no resize.
 71. With a crop applied, choose the crop tool and click once (no drag) on the image: the crop outline stays. Press Enter: the crop is unchanged and ⌘Z has no new "Undo Crop" step.
 72. With a crop applied, choose the crop tool, press ⌫: the outline disappears. Press Enter: the crop is removed (whole image shown, window refits) as one step; ⌘Z brings it back. Esc after ⌫ instead leaves the crop as it was.
-73. Apply a crop, choose the crop tool, then ⌘Z: the outline shows the previous crop (or none). ⇧⌘Z: the outline follows again. Drag a new pending crop, then ⌘Z: the outline resets to the document's crop.
+73. Apply a crop, choose the crop tool, then ⌘Z: the outline shows the previous crop (or none). ⇧⌘Z: the outline follows again. Drag a new pending crop, then ⌘Z: the outline resets to the document's crop after that undo (which also undoes the last document change).
 74. With a crop applied, select an annotation that extends past the crop: its dashed outline and handles stop at the crop's edge, and clicking where a hidden handle would be does not resize it.
-75. With a crop applied, edit a text or callout that extends past the crop (double-click it, or type past the edge): the typed text is cut off at the crop's edge. Zoom (⌘+ / ⌘−) while typing: the clipping follows. Clicking outside the text field still commits the edit.
+75. With a crop applied, edit a text or callout that extends past the crop (double-click it, or type past the edge): the typed text is cut off at the crop's edge. While typing, use View ▸ Zoom In / Zoom Out from the menu, or resize the window: the text field and its clipping follow. (⌘+ / ⌘− commit the text first, then zoom.) Clicking outside the text field still commits the edit.
