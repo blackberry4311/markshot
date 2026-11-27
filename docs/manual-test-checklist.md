@@ -1,0 +1,65 @@
+# MarkShot v0.1 — Manual test checklist
+
+None of this has been run yet: the build agents had no screen and no Screen Recording permission. Core logic is covered by 80 automated tests (`swift test`).
+
+**Before you start:** sign in to Xcode (Xcode → Settings → Accounts) so an Apple Development certificate exists; otherwise the app is signed ad-hoc and every rebuild can make Screen Recording look revoked. If that happens: `tccutil reset ScreenCapture dev.markshot.MarkShot`, then capture again and re-grant.
+
+Setup: `scripts/build-app.sh --install && open /Applications/MarkShot.app`. Grant Screen Recording on the first capture (a relaunch may be needed). Use a Retina display, plus a 1× display where noted.
+
+**Shell and capture (Task 8)**
+1. Each menu capture mode (Region, Window, Full Screen) opens an editor showing the image.
+2. Esc during a region capture opens nothing and shows no alert.
+3. Ctrl-Shift-4 starts a region capture, including with the menu closed right after launch.
+4. **New:** Ctrl-Shift-4 while another app is frontmost (e.g. Safari): after the capture, the editor comes to the front and is key. Typing a tool letter (e.g. R) switches tools without clicking the window first.
+5. A Retina capture shows at on-screen size (fit). The window is centred and at most 85% of the screen.
+6. ⌘+ / ⌘= zoom in, ⌘− zooms out (scrolling when larger than the window), ⌘0 fits. These also show in the View menu.
+7. The Dock icon and app menu appear while an editor is open and disappear after the last one closes.
+8. Open Image… on a PNG opens an editor titled with the file name.
+9. Without permission: the first capture shows the system prompt. A later one shows the "Open System Settings" alert, and its button opens the Screen Recording pane.
+
+**Tools, selection, undo (Task 9)**
+10. Draw with every tool: arrow, line, rect, ellipse, highlight, pixelate, step, text, callout. The preview follows the drag, and the result stays selected with the tool still active.
+11. Shift while dragging makes rect and ellipse square and snaps arrow and line to 45°.
+12. Select tool (V): click selects, dragging the body moves, dragging a handle resizes (including past the opposite corner), ⌫ deletes, Esc deselects.
+13. Each drag undoes in one step with ⌘Z, and ⇧⌘Z redoes. Undo and redo restore step numbers (e.g. after deleting step 2 of 3).
+14. Changing color or width with a selection restyles it as one undo step, and new annotations use the new style. **New:** clicking the color that is already selected adds no undo step.
+15. Pixelate makes text under it unreadable.
+16. **New:** on a full-screen Retina capture, dragging over or near a pixelate region (drawing or moving shapes) feels responsive, with no visible lag.
+17. **New:** shapes' drop shadow falls *below* the shapes (offset downward) on a 1× display and on Retina, in the editor and in the exported PNG.
+18. A tiny click with the rect tool creates nothing.
+19. Tool letter shortcuts work. ⌘-letter combinations do not switch tools.
+20. The cursor is a crosshair for drawing tools and an arrow for select.
+21. The toolbar fits (including the new Copy menu button) and the window can't be resized narrower than it.
+
+**Text, callout, crop (Task 10)**
+22. Text tool: click, type "Hello", Enter, "World", Esc. Two red bold lines appear exactly where the caret text was, with no jump. Undo removes it in one step ("Undo Add Text"), and redo restores it.
+23. Text tool: click, then Esc or click elsewhere without typing. No annotation appears and Undo is unchanged.
+24. Callout: drag a box and type 3 lines. White text sits 10 pt inside, the box grows to fit, and the tail stays. Undo is one step ("Add Callout").
+25. Double-click an existing text and change it: undo restores the old text ("Edit Text"). Delete all the text and click away: it vanishes, and undo brings it back ("Delete Text").
+26. **New:** double-click an existing text and click away without changing it. No "Edit Text" undo step is added.
+27. While editing, ⌫, letters (t, r, v) and Enter edit the text only. ⌘A, ⌘X and ⌘V work in the text. **Changed:** ⌘C while editing now commits the text and copies the *image* (it no longer copies the selected text).
+28. While editing, pick another color: the text recolors and keeps the new color after commit.
+29. While editing, ⌘Z commits then undoes; ⌘+ / ⌘0 commit the text first, then zoom.
+30. Crop (K): drag a rect. Outside is dimmed 50%. Enter applies it and the canvas shows the cropped area, fitted, with annotations in place.
+31. ⌘Z undoes the crop, and ⇧⌘Z redoes it.
+32. With a crop applied, press K: the full image shows with the crop outlined. A new rect plus Enter re-crops, and Esc leaves it unchanged.
+33. With a crop, ⌘+/⌘−/⌘0 work and scroll within the crop. Resizing the window refits it. Drawing is limited to the crop.
+34. Type text and close with the title-bar button, and again with File ▸ Close: the text is committed before the close (and now triggers the prompt in item 41).
+
+**Copy, save, close (Task 11)**
+35. ⌘C shows a "Copied" pill near the top of the canvas for about 1.2 s, then it fades. Pressing ⌘C repeatedly keeps it visible and restarts the timer. Clicks under the pill still reach the canvas.
+36. The Copy button copies full size. Its menu's "Copy 1×" copies at 1×. ⌥⌘C also copies at 1×. Edit ▸ Copy / Copy 1× and File ▸ Save… work too.
+37. Paste the ⌘C and ⌥⌘C results into a Jira Cloud ticket in the browser and into Slack. Both are sharp, and 1× shows at on-screen size. Also paste into Preview (File ▸ New from Clipboard) and check the size and DPI (144 for full on Retina, 72 for 1×).
+38. If a crop is applied, the copy and the saved file contain only the cropped area, with the annotations.
+39. ⌘S and the Save button open a save sheet in ~/Desktop named `Screenshot YYYY-MM-DD at HH.mm.ss.png`, PNG only. After saving, reopen the file with Open Image… and check it matches the editor (full resolution).
+40. Saving to a read-only location (e.g. /System) shows an error alert.
+41. Close (⌘W, the close button, File ▸ Close) with annotations not yet copied → a sheet appears with Copy & Close / Discard / Cancel. Cancel keeps the window open. Discard closes. Copy & Close closes and the clipboard holds the full-size image.
+42. Close right after a copy or save → no prompt. Copy, then add or change an annotation, then close → prompt. Copy, double-click a text and commit it unchanged, then close → no prompt.
+43. An image with no annotations (or all of them deleted) closes without a prompt.
+44. After closing a capture editor, its temp PNG is gone from `$TMPDIR` (`ls $TMPDIR`). After closing an Open Image editor, the opened file is still there.
+45. Rebuild and reinstall (`scripts/build-app.sh --install`): the Screen Recording permission is still granted. This requires an Apple Development identity.
+
+**Quit (final fixes)**
+46. With an editor holding uncopied annotations, ⌘Q (or menu bar → Quit) shows "Quit anyway?". Cancel keeps everything open; Quit exits.
+47. After quitting with capture editors open, no `markshot-*.png` files remain in `$TMPDIR`.
+48. Coloured text, step numbers (white on colour) and callout text (white) look the same in the editor and in the pasted image.
