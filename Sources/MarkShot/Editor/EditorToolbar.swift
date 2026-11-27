@@ -8,6 +8,8 @@ struct EditorToolbar: View {
     /// Set by the editor window once it exists; the buttons show disabled until then.
     var onCopy: ((ExportScale) -> Void)?
     var onSave: (() -> Void)?
+    /// Gets the Share button's view and its bounds, to anchor the share picker.
+    var onShare: ((NSView, NSRect) -> Void)?
     /// Runs after every toolbar action; the editor window uses it to hand keyboard focus back to the
     /// canvas (or an open text edit), so the editor's shortcuts keep working after a toolbar click.
     var onAction: (() -> Void)?
@@ -45,6 +47,7 @@ struct EditorToolbar: View {
             Button { perform { onSave?() } } label: { Label("Save", systemImage: "square.and.arrow.down") }
                 .disabled(onSave == nil)
                 .help("Save as PNG (⌘S)")
+            ShareButton(isEnabled: onShare != nil) { view in perform { onShare?(view, view.bounds) } }
         }
         .focusable(false)
         .padding(.horizontal, 10)
@@ -59,6 +62,40 @@ struct EditorToolbar: View {
         action()
         onAction?()
     }
+}
+
+/// The Share button. An empty `NSView` sits behind it (via `.background`) and is handed to `action`, so the
+/// share picker can anchor to the button's real frame.
+private struct ShareButton: View {
+    let isEnabled: Bool
+    let action: (NSView) -> Void
+    @State private var anchor = AnchorBox()
+
+    var body: some View {
+        Button { if let view = anchor.view { action(view) } } label: {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+        .background(AnchorView(box: anchor))
+        .disabled(!isEnabled)
+        .help("Share")
+    }
+}
+
+@MainActor
+private final class AnchorBox {
+    weak var view: NSView?
+}
+
+private struct AnchorView: NSViewRepresentable {
+    let box: AnchorBox
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        box.view = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) { box.view = nsView }
 }
 
 private struct ToolButton: View {

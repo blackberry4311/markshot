@@ -60,6 +60,10 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
   - With it on, closing (⌘W, close button) and quitting save without asking. If a save fails (for example the folder isn't writable), the window stays open and a sheet says why and which folder; on quit, the screenshots that saved close, the ones that didn't stay open, and MarkShot doesn't quit.
   - With it off, closing and quitting ask first when there are changes you haven't copied or saved, as before.
 
+### Sharing
+
+The **Share** button in the editor toolbar (after Save) opens the standard macOS share picker (AirDrop, Messages, Mail, Notes…) with the annotated screenshot as a full-resolution PNG, named like the macOS screenshot tool. Sharing to a service counts as exported, so closing the editor afterwards doesn't ask about unsaved changes; cancelling the picker doesn't. The shared copy lives in a temporary folder that MarkShot removes the next time it launches.
+
 ### Editor tools
 
 | Tool | Key | | Tool | Key |

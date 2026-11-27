@@ -5,7 +5,7 @@ import MarkShotCore
 
 /// One editor window per image: the SwiftUI toolbar above a scroll view whose document view is the canvas.
 @MainActor
-final class EditorWindowController: NSWindowController, NSWindowDelegate {
+final class EditorWindowController: NSWindowController, NSWindowDelegate, NSSharingServicePickerDelegate {
     private static let zoomStep: CGFloat = 1.25
     private static let minContentSize = NSSize(width: 320, height: 200)
 
@@ -25,6 +25,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private let canvas: CanvasNSView
     private let toolbar: NSHostingView<EditorToolbar>
     private let copiedPill = CopiedPillView()
+    /// The share picker while it is showing; released once it closes.
+    private var sharePicker: NSSharingServicePicker?
     /// The document's crop when the window was last sized for it; a change means a crop apply, undo or redo.
     private var fittedCrop: CGRect?
     /// The image rect the canvas was last laid out for by `observeVisibleRect`.
@@ -49,6 +51,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         toolbar.rootView = EditorToolbar(state: state,
                                          onCopy: { [weak self] scale in self?.copyImage(scale) },
                                          onSave: { [weak self] in self?.saveImage() },
+                                         onShare: { [weak self] view, rect in self?.shareImage(from: view, rect: rect) },
                                          onAction: { [weak self] in self?.focusEditor() })
 
         scrollView.hasVerticalScroller = true
@@ -287,6 +290,38 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
                 NSAlert(error: error).beginSheetModal(for: window)
             }
         }
+    }
+
+    /// Writes the flattened PNG (full resolution, the screenshot's name) to a fresh `markshot-share-<UUID>`
+    /// temp folder and opens the macOS share picker on it, anchored to `view`/`rect`. An open text edit is
+    /// committed first. The file is not deleted here: a service may read it after the picker closes; the
+    /// launch sweep removes it. Choosing a service records the export (`sharingServicePicker(_:didChoose:)`).
+    func shareImage(from view: NSView, rect: NSRect) {
+        canvas.commitTextEdit()
+        guard let window, window.attachedSheet == nil else { return }
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(TempCaptures.sharePrefix)\(UUID().uuidString)", isDirectory: true)
+        let url = folder.appendingPathComponent(Exporter.defaultFileName(for: createdAt))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Exporter.save(state.document, to: url)
+        } catch {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Couldn’t share the image"
+            alert.informativeText = error.localizedDescription
+            alert.beginSheetModal(for: window)
+            return
+        }
+        let picker = NSSharingServicePicker(items: [url])
+        picker.delegate = self
+        sharePicker = picker
+        picker.show(relativeTo: rect, of: view, preferredEdge: .minY)
+    }
+
+    func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+        if service != nil { state.markExported() }
+        if sharePicker === picker { sharePicker = nil }
     }
 
     // Main-menu actions. They reach the controller through the responder chain when nothing closer to the
