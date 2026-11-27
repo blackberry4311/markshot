@@ -5,7 +5,7 @@ import MarkShotCore
 
 /// Owns the capture flow, the open editors and the global hotkey for the app's lifetime.
 @MainActor
-final class AppCoordinator: NSObject {
+final class AppCoordinator: NSObject, OpenImageResponder {
     static let shared = AppCoordinator()
 
     private let capturer = ScreenCapturer()
@@ -44,6 +44,10 @@ final class AppCoordinator: NSObject {
             }
         }
     }
+
+    /// File ▸ Open Image… (and ⌘O). The menu item targets the coordinator explicitly (see `menuItem`), so it does
+    /// not depend on the SwiftUI-owned app delegate forwarding the action.
+    @objc func openImage(_ sender: Any?) { openImage() }
 
     func openImage() {
         NSApp.activate()
@@ -151,6 +155,8 @@ final class AppCoordinator: NSObject {
             item.keyEquivalent = chord.key
             item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)
         }
+        // Open Image… is the one item no editor handles, so it is not left to the responder chain.
+        if command == .open { item.target = self }
         return item
     }
 

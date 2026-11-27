@@ -260,7 +260,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     /// A command with neither (Quit, Open) is left to the main menu.
     /// Undo / Redo name `CanvasNSView` only to spell the `undo:` / `redo:` selectors. Every item is
     /// nil-targeted, so whichever responder has focus (canvas, a text field) handles it; Open Image… has no
-    /// handler in the window and goes on up the chain to the app delegate (`OpenImageResponder`).
+    /// handler in the window and goes on to the main menu, whose item targets `OpenImageResponder` explicitly.
     static func shortcutAction(for command: ShortcutCommand) -> ShortcutAction {
         switch command {
         case .quit:
