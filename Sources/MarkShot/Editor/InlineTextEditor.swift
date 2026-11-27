@@ -128,7 +128,12 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     private func configureTextView() {
         textView.delegate = self
         // Re-lay out after a typing undo/redo without relying on it posting a text-change notification.
-        textView.onTypingUndoRedo = { [weak self] in self?.onTextChange?() }
+        // The undo may restore text with attributes from before a mid-edit restyle, so forget the applied look
+        // to have the next layout set them again.
+        textView.onTypingUndoRedo = { [weak self] in
+            self?.appliedLook = nil
+            self?.onTextChange?()
+        }
         textView.drawsBackground = false
         textView.isRichText = false
         textView.importsGraphics = false
