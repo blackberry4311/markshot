@@ -295,7 +295,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         guard let window, window.attachedSheet == nil else { return }
         let url: URL
         do {
-            url = try ShareFile.write(state.document, capturedAt: createdAt)
+            url = try ShareFile.write(state.document, capturedAt: createdAt).url
         } catch {
             let alert = NSAlert()
             alert.alertStyle = .warning

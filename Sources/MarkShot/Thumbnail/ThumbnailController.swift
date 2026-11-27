@@ -30,6 +30,8 @@ final class ThumbnailController {
 
     /// Showing thumbnails, oldest first, across all screens.
     private var thumbnails: [Thumbnail] = []
+    /// Open share pickers (each held by its delegate) until they report a choice or none.
+    private var shareSessions: [ThumbnailShareDelegate] = []
     /// While true (the quit prompt is up), no timer runs.
     private var timersPaused = false
 
@@ -114,6 +116,7 @@ final class ThumbnailController {
 
     /// Undoes one `beginBusy`; the last one re-syncs hover and restarts the timer at its full lifetime.
     private func endBusy(_ thumbnail: Thumbnail) {
+        assert(thumbnail.busyCount > 0, "endBusy without beginBusy")
         thumbnail.busyCount = max(0, thumbnail.busyCount - 1)
         guard thumbnail.busyCount == 0, !thumbnail.resolved else { return }
         syncHover(thumbnail)
@@ -247,16 +250,17 @@ final class ThumbnailController {
     /// Writes the PNG to a share temp file and drags it (file URL + PNG data, the thumbnail as drag image) with
     /// the panel hidden. If the file can't be written there is nothing to drag: a beep, and the thumbnail stays.
     private func beginDrag(_ thumbnail: Thumbnail, event: NSEvent) {
-        let url: URL
+        let file: ShareFile.Written
         do {
-            url = try ShareFile.write(thumbnail.document, capturedAt: thumbnail.capturedAt)
+            file = try ShareFile.write(thumbnail.document, capturedAt: thumbnail.capturedAt)
         } catch {
+            NSLog("MarkShot: couldn’t write the drag-out file: %@", error.localizedDescription)
             NSSound.beep()
             return
         }
         let item = NSPasteboardItem()
-        item.setString(url.absoluteString, forType: .fileURL)
-        if let data = try? Data(contentsOf: url) { item.setData(data, forType: .png) }
+        item.setString(file.url.absoluteString, forType: .fileURL)
+        item.setData(file.png, forType: .png)
         let view = thumbnail.view
         let draggingItem = NSDraggingItem(pasteboardWriter: item)
         draggingItem.setDraggingFrame(view.bounds, contents: NSImage(cgImage: thumbnail.image, size: view.bounds.size))
@@ -352,13 +356,15 @@ final class ThumbnailController {
         if saved { resolve(thumbnail, .discard) } else { endBusy(thumbnail) }
     }
 
-    /// Share…: writes a share temp file and opens the standard share picker anchored to the thumbnail (MarkShot is
-    /// activated, as services such as AirDrop show their window in it). A chosen service → the dismissal rule;
-    /// none → the timer restarts.
+    /// Share…: writes a share temp file and opens the standard share picker anchored to the thumbnail. MarkShot is
+    /// activated first, as services such as AirDrop and Messages show their sheet in MarkShot's process. A chosen
+    /// service → the dismissal rule, and MarkShot stays active so that sheet can take input (services that open
+    /// their own app activate it themselves); none → focus goes back to the app that had it and the timer
+    /// restarts.
     private func share(_ thumbnail: Thumbnail) {
         let url: URL
         do {
-            url = try ShareFile.write(thumbnail.document, capturedAt: thumbnail.capturedAt)
+            url = try ShareFile.write(thumbnail.document, capturedAt: thumbnail.capturedAt).url
         } catch {
             beginBusy(thumbnail)
             runWithAppActive {
@@ -372,21 +378,25 @@ final class ThumbnailController {
             return
         }
         beginBusy(thumbnail)
+        let previous = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
         let picker = NSSharingServicePicker(items: [url])
-        let delegate = ThumbnailShareDelegate { [weak self, weak thumbnail] service in
-            guard let self, let thumbnail else { return }
-            thumbnail.sharePicker = nil
-            thumbnail.shareDelegate = nil
+        // The controller owns the picker and its delegate until the delegate fires, so the callback still arrives
+        // if the thumbnail is resolved (overflow, quit) and released while the picker is open.
+        let session = ThumbnailShareDelegate(picker: picker)
+        session.onChoose = { [weak self, weak session, weak thumbnail] service in
+            guard let self else { return }
+            self.shareSessions.removeAll { $0 === session }
+            if service == nil { Self.handBackFocus(to: previous) }
+            guard let thumbnail else { return }
             if service != nil {
                 self.resolve(thumbnail, .dismiss)
             } else {
                 self.endBusy(thumbnail)
             }
         }
-        picker.delegate = delegate
-        thumbnail.sharePicker = picker
-        thumbnail.shareDelegate = delegate
+        picker.delegate = session
+        shareSessions.append(session)
         picker.show(relativeTo: thumbnail.view.bounds, of: thumbnail.view, preferredEdge: .maxY)
     }
 
@@ -395,12 +405,16 @@ final class ThumbnailController {
     private func runWithAppActive<T>(_ body: () -> T) -> T {
         let previous = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
-        defer {
-            if let previous, previous != NSRunningApplication.current, !previous.isTerminated {
-                previous.activate(options: [])
-            }
-        }
+        defer { Self.handBackFocus(to: previous) }
         return body()
+    }
+
+    /// Makes `previous` (the app that was frontmost before MarkShot activated itself) active again, unless that was
+    /// MarkShot or it has quit. MarkShot yields activation first, as cooperative activation (macOS 14) requires.
+    private static func handBackFocus(to previous: NSRunningApplication?) {
+        guard let previous, previous != NSRunningApplication.current, !previous.isTerminated else { return }
+        NSApp.yieldActivation(to: previous)
+        previous.activate(options: [])
     }
 
     // MARK: - Layout
@@ -498,9 +512,6 @@ final class Thumbnail {
     var isSwiping = false
     /// How many timer-pausing activities are in progress (menu, Save panel, share picker, alert, drag).
     var busyCount = 0
-    /// The share picker and its delegate while the picker is showing.
-    var sharePicker: NSSharingServicePicker?
-    var shareDelegate: ThumbnailShareDelegate?
     /// Where the stack puts it; a swipe moves it away from here and springs back to it.
     var home: CGRect = .zero
     /// Called when the lifetime runs out.
@@ -519,10 +530,10 @@ final class Thumbnail {
         panel = ThumbnailPanel(view: view, size: size)
     }
 
-    /// (Re)starts the lifetime at its full length.
     /// The capture as an unannotated document, for export.
     var document: MarkupDocument { MarkupDocument(image: image, scale: scale) }
 
+    /// (Re)starts the lifetime at its full length.
     func startTimer() {
         timer?.invalidate()
         let timer = Timer(timeInterval: ThumbnailController.lifetime, repeats: false) { [weak self] _ in
@@ -558,16 +569,18 @@ private final class ThumbnailMenuItem: NSMenuItem {
     @objc private func fire() { handler() }
 }
 
-/// Reports the service chosen in a thumbnail's share picker (nil: closed without a choice).
+/// A thumbnail's open share picker: holds the picker (whose `delegate` is weak) and reports the service chosen
+/// (nil: closed without a choice).
 @MainActor
-final class ThumbnailShareDelegate: NSObject, @preconcurrency NSSharingServicePickerDelegate {
-    private let onChoose: (NSSharingService?) -> Void
+private final class ThumbnailShareDelegate: NSObject, @preconcurrency NSSharingServicePickerDelegate {
+    let picker: NSSharingServicePicker
+    var onChoose: ((NSSharingService?) -> Void)?
 
-    init(onChoose: @escaping (NSSharingService?) -> Void) {
-        self.onChoose = onChoose
+    init(picker: NSSharingServicePicker) {
+        self.picker = picker
     }
 
     func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
-        onChoose(service)
+        onChoose?(service)
     }
 }
