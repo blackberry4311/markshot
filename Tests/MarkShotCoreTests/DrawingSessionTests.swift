@@ -126,7 +126,7 @@ struct DrawingSessionTests {
     @Test func calloutDefaultBoxFitsTinyImage() {
         var s = session(.callout, start: CGPoint(x: 50, y: 20), image: CGSize(width: 100, height: 40))
         s.drag(to: CGPoint(x: 51, y: 21), constrained: false)
-        #expect(s.finish()?.kind == .callout(box: CGRect(x: 0, y: 0, width: 100, height: 40), tail: CGPoint(x: 25, y: 0), string: ""))
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 0, y: 0, width: 100, height: 40), tail: CGPoint(x: 50, y: 20), string: ""))  // nothing fits: centre, so no tail is drawn
     }
 
     // A click near the crop's corner: the default box (and its tail) stay inside the crop, not just the image.
@@ -140,7 +140,25 @@ struct DrawingSessionTests {
         let small = CGRect(x: 200, y: 200, width: 100, height: 40)
         var s = session(.callout, start: CGPoint(x: 250, y: 220), image: bigImage, bounds: small)
         s.drag(to: CGPoint(x: 251, y: 221), constrained: false)
-        #expect(s.finish()?.kind == .callout(box: small, tail: CGPoint(x: 225, y: 200), string: ""))
+        #expect(s.finish()?.kind == .callout(box: small, tail: CGPoint(x: 250, y: 220), string: ""))  // centre: nothing fits
+    }
+
+    @Test func calloutTailRight() {
+        var s = session(.callout, start: CGPoint(x: 10, y: 10), image: CGSize(width: 600, height: 100))
+        s.drag(to: CGPoint(x: 11, y: 11), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 10, y: 10, width: 160, height: 60), tail: CGPoint(x: 210, y: 40), string: ""))
+    }
+
+    @Test func calloutTailLeft() {
+        var s = session(.callout, start: CGPoint(x: 200, y: 10), image: CGSize(width: 210, height: 100))
+        s.drag(to: CGPoint(x: 201, y: 11), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 50, y: 10, width: 160, height: 60), tail: CGPoint(x: 10, y: 40), string: ""))
+    }
+
+    @Test func calloutNoTailWhenNothingFits() {
+        var s = session(.callout, start: CGPoint(x: 0, y: 0), image: CGSize(width: 160, height: 60))
+        s.drag(to: CGPoint(x: 1, y: 1), constrained: false)
+        #expect(s.finish()?.kind == .callout(box: CGRect(x: 0, y: 0, width: 160, height: 60), tail: CGPoint(x: 80, y: 30), string: ""))
     }
 
     @Test func calloutDraggedBox() {

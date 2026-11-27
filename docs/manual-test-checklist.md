@@ -144,3 +144,6 @@ Use a Retina display, plus a 1× display where noted.
 95. Annotate, ⌘C, add one more arrow, then ⌘W: a prompt.
 96. Rule change from item 87: crop an image with no annotations, ⌘C, then remove the crop (crop tool, ⌫, Enter) and ⌘W: no prompt now, because the untouched image has nothing to lose. With an annotation as well, the same steps do prompt; Cancel, ⌘Z (the crop is back, as copied), then ⌘W: no prompt.
 97. Open Image… on a corrupt file named like a capture outside the temp folder (e.g. `echo junk > ~/Desktop/markshot-junk.png`): the alert says "Couldn’t open the image", and the file is still on the Desktop afterwards. Delete it by hand. (A capture whose file fails to load is deleted at once; that path cannot be triggered by hand and is covered by `TempCapturesTests.deleteOnlyCaptures`.)
+
+**Callout tail placement (Task 2)**
+98. Crop to a short, wide strip (about 100 pt tall), then click the callout tool near the top of the crop: the callout's tail points sideways (right, or left near the right edge) instead of vanishing, and the tail stays inside the crop. In a crop too small for the box and any tail, the callout shows no tail.

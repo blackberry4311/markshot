@@ -125,9 +125,11 @@ final class CanvasNSView: NSView {
             ctx.scaleBy(x: t.zoom, y: t.zoom)
             ctx.clip(to: state.visibleImageRect)
             // Crisp when each image pixel covers whole device pixels; smooth at any other zoom.
-            let backingScale = window?.backingScaleFactor ?? 1
-            ctx.interpolationQuality = CanvasInterpolation.quality(zoom: t.zoom, backingScale: backingScale)
-            AnnotationRenderer.draw(doc, in: ctx, excluding: excluding, backingScale: backingScale)
+            // One device scale for both: device pixels per base unit, from the CTM when it is usable.
+            let ctmScale = abs(ctx.ctm.a) / t.zoom
+            let deviceScale = ctmScale > 0 && ctmScale.isFinite ? ctmScale : (window?.backingScaleFactor ?? 1)
+            ctx.interpolationQuality = CanvasInterpolation.quality(zoom: t.zoom, backingScale: deviceScale)
+            AnnotationRenderer.draw(doc, in: ctx, excluding: excluding, backingScale: deviceScale)
             ctx.restoreGState()
 
             if state.tool == .crop {

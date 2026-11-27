@@ -78,13 +78,18 @@ public enum AnnotationRenderer {
     /// (1 pt down, 3 pt blur) through the CTM to device pixels, then divide by `backingScale`, the device
     /// pixels per base-space unit (a Retina window's base space is points). Correct for the y-up bitmap from
     /// `makeContext` (backing 1) and for a flipped, zoomed NSView on any display.
+    /// Shadow offset and blur in image-space points (times the annotation scale), shared by the drawing and
+    /// the layer clip.
+    static let shadowOffsetPoints: CGFloat = 1
+    static let shadowBlurPoints: CGFloat = 3
+
     static func shadowGeometry(scale: CGFloat, backingScale: CGFloat,
                                in ctx: CGContext) -> (offset: CGSize, blur: CGFloat) {
         let t = ctx.userSpaceToDeviceSpaceTransform
         let b = backingScale > 0 ? backingScale : 1
-        let device = CGSize(width: 0, height: scale).applying(t)  // linear part only
+        let device = CGSize(width: 0, height: shadowOffsetPoints * scale).applying(t)  // linear part only
         let linearScale = sqrt(abs(t.a * t.d - t.b * t.c))
-        return (CGSize(width: device.width / b, height: device.height / b), 3 * scale * linearScale / b)
+        return (CGSize(width: device.width / b, height: device.height / b), shadowBlurPoints * scale * linearScale / b)
     }
 
     /// User-space rect holding everything a shadowed shape and its shadow can paint: the shape's ink (stroke,
@@ -94,7 +99,7 @@ public enum AnnotationRenderer {
     private static func layerClip(_ a: Annotation, lineWidth: CGFloat, scale: CGFloat, in ctx: CGContext) -> CGRect {
         let t = ctx.userSpaceToDeviceSpaceTransform
         let linearScale = max(sqrt(abs(t.a * t.d - t.b * t.c)), 1e-6)
-        let shadowOffset = scale, shadowBlur = 3 * scale  // image space, as in shadowGeometry
+        let shadowOffset = shadowOffsetPoints * scale, shadowBlur = shadowBlurPoints * scale  // image space, as in shadowGeometry
         let outset = shadowOffset + 2 * shadowBlur + 2 / linearScale
         return inkBounds(a, lineWidth: lineWidth, scale: scale).insetBy(dx: -outset, dy: -outset)
     }
@@ -138,8 +143,8 @@ public enum AnnotationRenderer {
             let text = textBox(String(n), at: CGPoint(x: c.x - size.width / 2, y: c.y - size.height / 2),
                                fontSize: d * 0.55, halo: 0)
             return circle.union(text)
-        case .highlight(let r), .pixelate(let r):
-            return r.standardized
+        case .highlight, .pixelate:
+            preconditionFailure("highlight and pixelate are never shadowed, so never measured")
         }
     }
 

@@ -241,6 +241,8 @@ import Testing
         return best
     }
 
+    /// Smoke test only: a 2x render, downsampled, looks like the 1x one. `shadowGeometryFactorsOutBackingScale`
+    /// is the real guard for the backing-scale maths.
     @Test func shadowSameAtBackingScale2() {
         var doc = MarkupDocument(image: white(), scale: 1)
         let rect = CGRect(x: 20, y: 20, width: 60, height: 40)

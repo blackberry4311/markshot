@@ -123,17 +123,24 @@ public struct DrawingSession {
     }
 
     /// The callout a click creates: a 160×60 pt box at the click, moved (and, in a visible area smaller than
-    /// it, shrunk) to lie fully inside `bounds` (the visible crop). The tail hangs below the box, or above it
-    /// when below would leave `bounds`, and is then clamped to `bounds`.
+    /// it, shrunk) to lie fully inside `bounds` (the visible crop). The tail goes at the first of below,
+    /// above, right, left of the box (40 pt away) that lies inside the area. If none fits, it is the box
+    /// centre, which the renderer draws as no tail.
     private var defaultCallout: AnnotationKind {
         let a = area
         let w = min(160 * scale, a.width), h = min(60 * scale, a.height)
         let box = CGRect(x: min(max(start.x, a.minX), a.maxX - w),
                          y: min(max(start.y, a.minY), a.maxY - h), width: w, height: h)
-        var tail = Self.tail(below: box, scale: scale)
-        if tail.y > a.maxY { tail.y = box.minY - 40 * scale }
-        tail.x = min(max(tail.x, a.minX), a.maxX)
-        tail.y = min(max(tail.y, a.minY), a.maxY)
+        let gap = 40 * scale
+        let candidates = [
+            CGPoint(x: box.minX + box.width * 0.25, y: box.maxY + gap),
+            CGPoint(x: box.minX + box.width * 0.25, y: box.minY - gap),
+            CGPoint(x: box.maxX + gap, y: box.midY),
+            CGPoint(x: box.minX - gap, y: box.midY),
+        ]
+        // Inclusive of the far edges, unlike CGRect.contains.
+        let tail = candidates.first { $0.x >= a.minX && $0.x <= a.maxX && $0.y >= a.minY && $0.y <= a.maxY }
+            ?? CGPoint(x: box.midX, y: box.midY)
         return .callout(box: box, tail: tail, string: "")
     }
 
