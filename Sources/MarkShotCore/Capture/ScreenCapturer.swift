@@ -1,0 +1,50 @@
+import Foundation
+
+public protocol ProcessRunning: Sendable {
+    func run(_ executable: URL, _ arguments: [String]) async throws -> Int32
+}
+
+public struct SystemProcessRunner: ProcessRunning {
+    public init() {}
+
+    public func run(_ executable: URL, _ arguments: [String]) async throws -> Int32 {
+        try await withCheckedThrowingContinuation { continuation in
+            let process = Process()
+            process.executableURL = executable
+            process.arguments = arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+            do {
+                try process.run()
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
+    }
+}
+
+public enum CaptureError: Error, Equatable {
+    case failed(exitCode: Int32)
+}
+
+public struct ScreenCapturer: Sendable {
+    private let runner: ProcessRunning
+    private let directory: URL
+
+    public init(runner: ProcessRunning = SystemProcessRunner(),
+                directory: URL = FileManager.default.temporaryDirectory) {
+        self.runner = runner
+        self.directory = directory
+    }
+
+    /// Returns the captured PNG, or nil if the user cancelled.
+    public func capture(_ mode: CaptureMode) async throws -> URL? {
+        let output = directory.appendingPathComponent("markshot-\(UUID().uuidString).png")
+        let code = try await runner.run(URL(fileURLWithPath: "/usr/sbin/screencapture"),
+                                        mode.arguments(output: output))
+        if FileManager.default.fileExists(atPath: output.path) { return output }
+        if code == 0 || code == 1 { return nil }
+        throw CaptureError.failed(exitCode: code)
+    }
+}
