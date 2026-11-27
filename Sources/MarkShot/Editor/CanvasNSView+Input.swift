@@ -2,7 +2,8 @@ import AppKit
 import Carbon.HIToolbox
 import MarkShotCore
 
-/// Mouse and keyboard handling for the canvas: drawing, select/move/resize, delete, tool shortcuts.
+/// Mouse and keyboard handling for the canvas: drawing, select/move/resize, delete, tool shortcuts,
+/// crop (drag, Enter applies, Esc cancels) and opening the inline text editor.
 extension CanvasNSView {
     override var acceptsFirstResponder: Bool { true }
 
@@ -11,16 +12,29 @@ extension CanvasNSView {
     // MARK: - Mouse
 
     override func mouseDown(with event: NSEvent) {
+        // A click outside the text field ends the edit and does nothing else.
+        if isEditingText {
+            commitTextEdit()
+            return
+        }
         window?.makeFirstResponder(self)
         let p = imagePoint(event)
+        // Double-click (or a click with the Text/Callout tool) on existing text edits it.
+        if state.tool != .crop, event.clickCount >= 2 || state.tool == .text || state.tool == .callout,
+           visibleBounds.contains(p), let annotation = textAnnotation(at: p) {
+            beginTextEdit(annotation, isNew: false)
+            return
+        }
         switch state.tool {
         case .select:
             beginSelectGesture(at: p)
         case .crop:
-            break  // crop interaction arrives in a later task
+            let doc = state.document
+            gesture = .cropping(DrawingSession(tool: .crop, style: state.style, start: clampedToVisible(p),
+                                               imageSize: doc.imageSize, scale: doc.scale, nextStepNumber: 1))
         default:
             let doc = state.document
-            guard imageBounds.contains(p) else { return }
+            guard visibleBounds.contains(p) else { return }
             gesture = .drawing(DrawingSession(tool: state.tool, style: state.style, start: p,
                                               imageSize: doc.imageSize, scale: doc.scale,
                                               nextStepNumber: doc.nextStepNumber()))
@@ -33,14 +47,17 @@ extension CanvasNSView {
         let p = imagePoint(event)
         switch gesture {
         case .drawing(var session):
-            session.drag(to: clampedToImage(p), constrained: event.modifierFlags.contains(.shift))
+            session.drag(to: clampedToVisible(p), constrained: event.modifierFlags.contains(.shift))
             self.gesture = .drawing(session)
+        case .cropping(var session):
+            session.drag(to: clampedToVisible(p), constrained: false)
+            self.gesture = .cropping(session)
         case .moving(let original, let start, _):
             let delta = CGVector(dx: p.x - start.x, dy: p.y - start.y)
             self.gesture = .moving(original: original, start: start, current: original.moved(by: delta))
         case .resizing(let original, let handle, _):
             self.gesture = .resizing(original: original, handle: handle,
-                                     current: original.resized(handle, to: clampedToImage(p)))
+                                     current: original.resized(handle, to: clampedToVisible(p)))
         }
     }
 
@@ -50,8 +67,14 @@ extension CanvasNSView {
         switch gesture {
         case .drawing(let session):
             guard let annotation = session.finish() else { return }  // e.g. a tiny click with a drag tool
+            if annotation.text != nil {
+                beginTextEdit(annotation, isNew: true)  // added to the document only if text is typed
+                return
+            }
             state.apply("Add \(state.tool.title)") { $0.add(annotation) }
             state.selection = annotation.id
+        case .cropping(let session):
+            pendingCrop = session.cropRect  // a click or a drag outside the image means "no crop"
         case .moving(let original, _, let current):
             if current != original { state.apply("Move") { $0.update(current) } }
         case .resizing(let original, _, let current):
@@ -68,7 +91,7 @@ extension CanvasNSView {
             gesture = .resizing(original: selected, handle: handle, current: selected)
             return
         }
-        guard let id = doc.topmostAnnotation(at: p, tolerance: Self.hitTolerance / zoom),
+        guard visibleBounds.contains(p), let id = doc.topmostAnnotation(at: p, tolerance: Self.hitTolerance / zoom),
               let hit = doc.annotation(id: id) else {
             state.selection = nil
             return
@@ -81,30 +104,39 @@ extension CanvasNSView {
         transform.toImage(convert(event.locationInWindow, from: nil))
     }
 
-    private var imageBounds: CGRect {
-        CGRect(origin: .zero, size: state.document.imageSize)
-    }
+    /// What the canvas shows: the crop, or the whole image while cropping or uncropped.
+    private var visibleBounds: CGRect { state.visibleImageRect }
 
-    private func clampedToImage(_ p: CGPoint) -> CGPoint {
-        let size = state.document.imageSize
-        return CGPoint(x: min(max(p.x, 0), size.width), y: min(max(p.y, 0), size.height))
+    private func clampedToVisible(_ p: CGPoint) -> CGPoint {
+        let r = visibleBounds
+        return CGPoint(x: min(max(p.x, r.minX), r.maxX), y: min(max(p.y, r.minY), r.maxY))
     }
 
     // MARK: - Keyboard
 
     override func keyDown(with event: NSEvent) {
+        // The text field is first responder while editing; never treat stray keys as canvas commands.
+        guard !isEditingText else { return super.keyDown(with: event) }
         let modified = !event.modifierFlags.intersection([.command, .control, .option]).isEmpty
         if !modified {
             switch Int(event.keyCode) {
             case kVK_Delete, kVK_ForwardDelete:
-                if gesture == nil { state.deleteSelection() }
+                if gesture == nil, state.tool != .crop { state.deleteSelection() }
                 return
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if state.tool == .crop {
+                    applyCrop()
+                    return
+                }
             case kVK_Escape:
                 gesture = nil
-                state.selection = nil
+                if state.tool == .crop {
+                    state.tool = .select  // leaving the tool discards the pending crop
+                } else {
+                    state.selection = nil
+                }
                 return
             default:
-                // Text editing (a later task) must bypass this while a text field is active.
                 if let key = event.charactersIgnoringModifiers?.first, let tool = Tool(shortcut: key) {
                     state.tool = tool
                     return
@@ -116,6 +148,16 @@ extension CanvasNSView {
 
     /// Edit ▸ Delete from the main menu.
     @objc func delete(_ sender: Any?) {
-        if gesture == nil { state.deleteSelection() }
+        if gesture == nil, state.tool != .crop { state.deleteSelection() }
+    }
+
+    // MARK: - Crop
+
+    /// Applies the pending crop as one undo step and returns to Select, which shows only the cropped area.
+    private func applyCrop() {
+        guard gesture == nil else { return }
+        let crop = pendingCrop
+        state.apply("Crop") { $0.setCrop(crop) }
+        state.tool = .select
     }
 }

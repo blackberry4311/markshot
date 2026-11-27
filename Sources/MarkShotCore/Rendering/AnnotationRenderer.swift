@@ -164,7 +164,7 @@ public enum AnnotationRenderer {
             ctx.closePath()
             ctx.fillPath()
         }
-        let pad = 10 * scale
+        let pad = Annotation.calloutPaddingPoints * scale
         ctx.setFillColor(CGColor(gray: 1, alpha: 1))
         TextLayout(string, fontSize: fontSize).draw(at: CGPoint(x: box.minX + pad, y: box.minY + pad), in: ctx)
     }

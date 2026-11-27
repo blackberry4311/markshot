@@ -44,6 +44,16 @@ public struct DrawingSession {
         return rect.intersection(CGRect(origin: .zero, size: imageSize))
     }
 
+    /// The crop this drag describes: `currentRect` snapped outward to whole pixels. Nil ("no crop") when
+    /// the drag missed the image, is narrower than `minimumDragSize` on either axis, or covers the whole image.
+    public var cropRect: CGRect? {
+        let r = currentRect
+        guard !r.isNull, r.width >= Self.minimumDragSize, r.height >= Self.minimumDragSize else { return nil }
+        let full = CGRect(origin: .zero, size: imageSize)
+        let snapped = r.integral.intersection(full)
+        return snapped == full ? nil : snapped
+    }
+
     /// What `finish()` would return right now (including nil below the minimum size).
     public var preview: Annotation? { build() }
 

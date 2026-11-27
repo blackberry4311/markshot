@@ -24,6 +24,21 @@ public struct CanvasTransform: Equatable {
         return CanvasTransform(zoom: zoom, offset: offset)
     }
 
+    /// Like `fit(imageSize:scale:in:)` but shows only `rect` (image pixels, e.g. the crop): `rect` is fitted
+    /// and centered, and points keep their full-image coordinates.
+    public static func fit(_ rect: CGRect, scale: CGFloat, in viewSize: CGSize) -> CanvasTransform {
+        let t = fit(imageSize: rect.size, scale: scale, in: viewSize)
+        return CanvasTransform(zoom: t.zoom, offset: CGPoint(x: t.offset.x - rect.minX * t.zoom,
+                                                              y: t.offset.y - rect.minY * t.zoom))
+    }
+
+    /// A fixed zoom showing `rect` (image pixels) from the view's top-left, centered when it is smaller than the view.
+    public static func fixed(zoom: CGFloat, showing rect: CGRect, in viewSize: CGSize) -> CanvasTransform {
+        CanvasTransform(zoom: zoom, offset: CGPoint(
+            x: max(0, (viewSize.width - rect.width * zoom) / 2) - rect.minX * zoom,
+            y: max(0, (viewSize.height - rect.height * zoom) / 2) - rect.minY * zoom))
+    }
+
     public func toView(_ p: CGPoint) -> CGPoint {
         CGPoint(x: p.x * zoom + offset.x, y: p.y * zoom + offset.y)
     }

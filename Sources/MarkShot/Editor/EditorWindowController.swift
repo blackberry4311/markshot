@@ -45,6 +45,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
                                                object: scrollView.contentView)
         placeWindow()
         layoutCanvas()
+        observeVisibleRect()
     }
 
     @available(*, unavailable)
@@ -110,7 +111,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Key equivalents
 
     /// Editor shortcuts handled by the window itself, so they work whatever the main menu contains.
-    /// Later tasks extend this table (copy, save…).
+    /// Later tasks extend this table (copy, save…). Each one commits an open text edit first, so e.g.
+    /// ⌘Z while typing first records the text, then undoes that step.
     private static let keyCommands: [KeyCommand] = [
         KeyCommand(key: "z", modifiers: .command) { $0.undo() },
         KeyCommand(key: "z", modifiers: [.command, .shift]) { $0.redo() },
@@ -121,6 +123,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         KeyCommand(key: "w", modifiers: .command) { $0.window?.performClose(nil) },
     ]
 
+    /// While a text edit is open these go to its text view (the main menu has no Cut/Paste/Select All).
+    /// ⌘C is left to the main menu's Copy, which reaches the text view through the responder chain.
+    private static let textEditingCommands: [KeyCommand] = [
+        KeyCommand(key: "x", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.cut(_:))) },
+        KeyCommand(key: "v", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.paste(_:))) },
+        KeyCommand(key: "a", modifiers: .command) { $0.sendToTextEditor(#selector(NSText.selectAll(_:))) },
+    ]
+
+    private func sendToTextEditor(_ action: Selector) {
+        NSApp.sendAction(action, to: window?.firstResponder, from: self)
+    }
+
     private func undo() {
         if state.undoManager.canUndo { state.undoManager.undo() }
     }
@@ -130,7 +144,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
+        if canvas.isEditingText, let command = Self.textEditingCommands.first(where: { $0.matches(event) }) {
+            command.action(self)
+            return true
+        }
         guard let command = Self.keyCommands.first(where: { $0.matches(event) }) else { return false }
+        canvas.commitTextEdit()
         command.action(self)
         return true
     }
@@ -141,7 +160,21 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         layoutCanvas()
     }
 
-    /// Fit: canvas fills the clip view. Fixed: canvas is the zoomed image size (at least the clip size) and scrolls.
+    /// Re-lays out the canvas whenever the shown part of the image changes (crop applied or undone,
+    /// crop tool chosen or left).
+    private func observeVisibleRect() {
+        withObservationTracking {
+            _ = state.visibleImageRect
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.layoutCanvas()
+                self?.observeVisibleRect()
+            }
+        }
+    }
+
+    /// Fit: canvas fills the clip view. Fixed: canvas is the zoomed visible rect (crop or whole image,
+    /// at least the clip size) and scrolls.
     private func layoutCanvas() {
         let clip = scrollView.contentView.bounds.size
         let size: NSSize
@@ -149,7 +182,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         case .fit:
             size = clip
         case .fixed(let zoom):
-            let image = state.document.imageSize
+            let image = state.visibleImageRect.size
             size = NSSize(width: max(clip.width, (image.width * zoom).rounded(.up)),
                           height: max(clip.height, (image.height * zoom).rounded(.up)))
         }

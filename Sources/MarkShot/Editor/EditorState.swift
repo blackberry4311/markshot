@@ -31,6 +31,12 @@ final class EditorState {
         registerUndo(restoring: before, actionName: actionName)
     }
 
+    /// Image-pixel rect the canvas shows: the whole image while cropping (so the crop can be redone),
+    /// otherwise the applied crop or the whole image.
+    var visibleImageRect: CGRect {
+        tool == .crop ? CGRect(origin: .zero, size: document.imageSize) : document.visibleRect
+    }
+
     var selectedAnnotation: Annotation? {
         selection.flatMap { document.annotation(id: $0) }
     }

@@ -21,6 +21,9 @@ public struct MarkupDocument: Equatable {
 
     public var imageSize: CGSize { CGSize(width: image.width, height: image.height) }
 
+    /// The part of the image that is shown and exported: the crop, or the whole image.
+    public var visibleRect: CGRect { cropRect ?? CGRect(origin: .zero, size: imageSize) }
+
     public func annotation(id: UUID) -> Annotation? {
         annotations.first { $0.id == id }
     }
