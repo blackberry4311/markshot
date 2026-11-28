@@ -41,7 +41,7 @@ public enum SaveLocation {
     /// screenshot folder, flagged as `customMissing` when a folder had been chosen.
     public static func resolve(customPath: String?, fallback: URL, isDirectory: (URL) -> Bool) -> Resolved {
         guard let customPath, !customPath.isEmpty else { return Resolved(url: fallback, customMissing: false) }
-        let custom = URL(fileURLWithPath: customPath, isDirectory: true)
+        let custom = URL(fileURLWithPath: (customPath as NSString).expandingTildeInPath, isDirectory: true)
         return isDirectory(custom) ? Resolved(url: custom, customMissing: false)
                                    : Resolved(url: fallback, customMissing: true)
     }

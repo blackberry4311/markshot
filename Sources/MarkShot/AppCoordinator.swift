@@ -23,8 +23,9 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
     func capture(_ mode: CaptureMode) {
         guard !isCapturing, ScreenRecordingPermission.ensure() else { return }
         isCapturing = true
-        // Full Screen captures the display under the mouse when the capture starts.
-        let display = mode == .fullScreen ? Self.screencaptureIndexUnderMouse() : nil
+        // Full Screen captures the display under the mouse when the capture starts, and its thumbnail shows there.
+        let startScreen = NSScreen.underMouse
+        let display = mode == .fullScreen ? Self.screencaptureIndex(of: startScreen) : nil
         Task {
             defer { isCapturing = false }
             do {
@@ -36,7 +37,7 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
                     // The thumbnail owns the temporary file until it is opened, saved or discarded.
                     ThumbnailController.shared.show(image: capture.image, scale: capture.scale,
                                                     captureURL: capture.url, capturedAt: capture.capturedAt,
-                                                    screen: NSScreen.underMouse)
+                                                    screen: mode == .fullScreen ? startScreen : NSScreen.underMouse)
                 } else {
                     openEditor(image: capture.image, scale: capture.scale, title: nil, captureURL: capture.url,
                                createdAt: capture.capturedAt)
@@ -47,14 +48,16 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
         }
     }
 
-    /// The `screencapture -D` number of the display under the mouse, or nil (main display) if it can't be found.
-    private static func screencaptureIndexUnderMouse() -> Int? {
-        guard let id = NSScreen.underMouse?.displayID else { return nil }
+    /// The `screencapture -D` number of `screen`, or nil (main display) if it can't be found. Displays that
+    /// mirror another are left out of the list: they aren't screens of their own (`NSScreen` skips them too).
+    private static func screencaptureIndex(of screen: NSScreen?) -> Int? {
+        guard let id = screen?.displayID else { return nil }
         var count: UInt32 = 0
         guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
         guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return nil }
-        return ScreencaptureDisplay.index(of: id, activeDisplays: Array(ids.prefix(Int(count))))
+        let screens = ids.prefix(Int(count)).filter { CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay }
+        return ScreencaptureDisplay.index(of: id, activeDisplays: Array(screens))
     }
 
     /// File ▸ Open Image… (and ⌘O). The menu item targets the coordinator explicitly (see `menuItem`), so it does

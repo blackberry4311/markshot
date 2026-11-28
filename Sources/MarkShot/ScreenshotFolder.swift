@@ -38,7 +38,20 @@ enum SaveFolder {
 
     static func resolved() -> SaveLocation.Resolved {
         SaveLocation.resolve(customPath: customPath, fallback: ScreenshotFolder.current(),
-                             isDirectory: ScreenshotFolder.isDirectory)
+                             isDirectory: isPresent)
+    }
+
+    /// A directory, or one macOS won't let MarkShot look at yet (a folder under Documents or Desktop before
+    /// Files and Folders access is granted): that's a permission problem, which the save itself reports
+    /// with the right advice, not a missing folder.
+    private static func isPresent(_ url: URL) -> Bool {
+        if ScreenshotFolder.isDirectory(url) { return true }
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: url.path)
+            return false  // there, but not a directory
+        } catch {
+            return AutoSaveFailure.isNoPermission(error)
+        }
     }
 
     static func current() -> URL { resolved().url }

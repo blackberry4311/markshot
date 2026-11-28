@@ -80,6 +80,12 @@ import CoreGraphics
                                                 customMissing: false))
     }
 
+    @Test func saveLocationExpandsTilde() {
+        let resolved = SaveLocation.resolve(customPath: "~/Shots", fallback: URL(fileURLWithPath: "/x"),
+                                            isDirectory: { _ in true })
+        #expect(!resolved.url.path.contains("~") && resolved.url.lastPathComponent == "Shots")
+    }
+
     @Test func saveLocationFallsBackWhenMissingOrUnset() {
         let fallback = URL(fileURLWithPath: "/Users/me/Desktop")
         let missing = SaveLocation.resolve(customPath: "/Volumes/Gone", fallback: fallback, isDirectory: { _ in false })

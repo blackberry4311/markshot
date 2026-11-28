@@ -39,11 +39,14 @@ public struct ScreenCapturer: Sendable {
     }
 
     /// Returns the captured PNG, or nil if the user cancelled. `display`: see `CaptureMode.arguments`.
+    /// A Full Screen capture of a `display` that writes nothing (a number `screencapture` doesn't know) is
+    /// retried once on the main display, so it never fails silently; Full Screen can't be cancelled.
     public func capture(_ mode: CaptureMode, display: Int? = nil) async throws -> URL? {
         let output = directory.appendingPathComponent("\(TempCaptures.prefix)\(UUID().uuidString).png")
         let code = try await runner.run(URL(fileURLWithPath: "/usr/sbin/screencapture"),
                                         mode.arguments(output: output, display: display))
         if FileManager.default.fileExists(atPath: output.path) { return output }
+        if mode == .fullScreen, display != nil { return try await capture(mode, display: nil) }
         if code == 0 || code == 1 { return nil }
         throw CaptureError.failed(exitCode: code)
     }

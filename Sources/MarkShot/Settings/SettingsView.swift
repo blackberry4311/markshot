@@ -188,10 +188,12 @@ struct SettingsView: View {
         HStack(spacing: 8) {
             Text("Save to:")
             Menu(customFolderPath.map { FileManager.default.displayName(atPath: $0) } ?? macOSFolderTitle) {
-                Button(macOSFolderTitle) { setCustomFolder(nil) }
+                // Toggles, so the folder in use has a checkmark.
+                Toggle(macOSFolderTitle, isOn: Binding(get: { customFolderPath == nil },
+                                                       set: { if $0 { setCustomFolder(nil) } }))
                 if let customFolderPath {
-                    Button(FileManager.default.displayName(atPath: customFolderPath)) {}
-                        .disabled(true)
+                    Toggle(FileManager.default.displayName(atPath: customFolderPath),
+                           isOn: Binding(get: { true }, set: { _ in }))
                 }
                 Divider()
                 Button("Choose…") { chooseFolder() }

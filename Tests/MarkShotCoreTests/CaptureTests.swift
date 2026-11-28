@@ -53,6 +53,15 @@ private func makeTempDir() throws -> URL {
         #expect(ScreencaptureDisplay.index(of: 4, activeDisplays: [3, 7, 9]) == nil)
     }
 
+    @Test func unknownDisplayFallsBackToTheMainOne() async throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let runner = FakeRunner(exitCode: 1, writesFile: false)
+        _ = try await ScreenCapturer(runner: runner, directory: dir).capture(.fullScreen, display: 5)
+        #expect(runner.calls.count == 2)
+        #expect(Array(runner.calls[0].1.prefix(2)) == ["-D", "5"])
+        #expect(runner.calls[1].1.first == "-m")
+    }
+
     @Test func capturerPassesTheDisplay() async throws {
         let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
         let runner = FakeRunner(exitCode: 0, writesFile: true)
