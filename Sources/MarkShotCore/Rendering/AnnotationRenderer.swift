@@ -200,12 +200,12 @@ public enum AnnotationRenderer {
             drawText(string, at: origin, fontSize: style.fontSize * scale, color: color, outline: 2 * scale, in: ctx)
         case .callout(let box, let tail, let string):
             drawCallout(box: box.standardized, tail: tail, string: string, fontSize: style.fontSize * scale,
-                        scale: scale, in: ctx)
+                        textColor: style.color.textColor.cgColor, scale: scale, in: ctx)
         case .step(let c, let n):
             let d = Annotation.stepDiameterPoints * scale
             ctx.fillEllipse(in: CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d))
             let layout = TextLayout(String(n), fontSize: d * 0.55)
-            ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+            ctx.setFillColor(style.color.textColor.cgColor)
             layout.draw(at: CGPoint(x: c.x - layout.size.width / 2, y: c.y - layout.size.height / 2), in: ctx)
         case .stroke(let points):
             if points.count == 1, let c = points.first {
@@ -250,7 +250,7 @@ public enum AnnotationRenderer {
     }
 
     private static func drawCallout(box: CGRect, tail: CGPoint, string: String, fontSize: CGFloat,
-                                    scale: CGFloat, in ctx: CGContext) {
+                                    textColor: CGColor, scale: CGFloat, in ctx: CGContext) {
         let radius = min(8 * scale, box.width / 2, box.height / 2)
         ctx.addPath(CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil))
         ctx.fillPath()
@@ -275,7 +275,7 @@ public enum AnnotationRenderer {
             ctx.fillPath()
         }
         let pad = Annotation.calloutPaddingPoints * scale
-        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.setFillColor(textColor)
         TextLayout(string, fontSize: fontSize).draw(at: CGPoint(x: box.minX + pad, y: box.minY + pad), in: ctx)
     }
 }

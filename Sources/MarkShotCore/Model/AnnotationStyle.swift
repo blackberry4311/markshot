@@ -41,6 +41,21 @@ public struct StyleColor: Hashable, Sendable {
     public static let blue = PaletteColor.blue.styleColor
     public static let black = PaletteColor.black.styleColor
 
+    /// WCAG relative luminance, 0 (black) … 1 (white).
+    public var luminance: CGFloat {
+        func linear(_ c: CGFloat) -> CGFloat { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    /// Fills lighter than this get dark text (of the presets, only yellow).
+    public static let lightFillThreshold: CGFloat = 0.5
+
+    /// The colour of text drawn on this fill (callout text, step numbers): white, or the black preset on a
+    /// light fill so it stays readable.
+    public var textColor: StyleColor {
+        luminance > Self.lightFillThreshold ? .black : StyleColor(red: 1, green: 1, blue: 1)
+    }
+
     private static func clamp(_ v: CGFloat) -> CGFloat { v.isNaN ? 0 : min(max(v, 0), 1) }
 }
 

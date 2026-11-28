@@ -73,7 +73,7 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
     func redoTyping() { textView.redoTyping() }
 
     /// Matches the renderer: bold system font at `fontSize × scale` image px shown at `× zoom`, text box
-    /// top-left at `annotation.textFrame`, white on the color for callouts, the color with a white halo for text
+    /// top-left at `annotation.textFrame`, white (dark on a light fill) on the color for callouts, the color with a white halo for text
     /// (a stroked outline reaching `2 pt × scale × zoom` beyond the glyphs, like `AnnotationRenderer.drawText`).
     /// `clip` is the visible area in the canvas's view points: the text view is clipped to it.
     func layout(for annotation: Annotation, scale: CGFloat, transform: CanvasTransform, clip: NSRect) {
@@ -86,7 +86,9 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 
         let isCallout: Bool
         if case .callout = annotation.kind { isCallout = true } else { isCallout = false }
-        let color = isCallout ? NSColor.white : NSColor(cgColor: annotation.style.color.cgColor) ?? .red
+        // Callout text matches the renderer: white, or dark on a light fill (`StyleColor.textColor`).
+        let shown = isCallout ? annotation.style.color.textColor : annotation.style.color
+        let color = NSColor(cgColor: shown.cgColor) ?? .red
 
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = lineHeight

@@ -214,6 +214,37 @@ import Testing
         #expect(white > 5)
     }
 
+    @Test func calloutTextIsDarkOnYellow() {
+        var doc = MarkupDocument(image: TestImage.solid(width: 100, height: 100, r: 255, g: 255, b: 255), scale: 1)
+        let box = CGRect(x: 5, y: 5, width: 90, height: 60)
+        doc.add(Annotation(kind: .callout(box: box, tail: CGPoint(x: 50, y: 95), string: "WWW"), style: style(.yellow)))
+        let px = TestImage.pixels(render(doc))
+        var dark = 0, white = 0
+        for y in 10..<60 { for x in 10..<90 {
+            if px[y][x].r < 80 && px[y][x].g < 80 && px[y][x].b < 80 { dark += 1 }
+            if px[y][x].r > 230 && px[y][x].g > 230 && px[y][x].b > 230 { white += 1 }
+        } }
+        #expect(dark > 5)
+        #expect(white == 0)
+    }
+
+    @Test func stepNumberIsDarkOnYellowAndWhiteOnBlue() {
+        func counts(_ color: StyleColor) -> (dark: Int, white: Int) {
+            var doc = MarkupDocument(image: TestImage.solid(width: 100, height: 100, r: 128, g: 128, b: 128), scale: 1)
+            doc.add(Annotation(kind: .step(center: CGPoint(x: 50, y: 50), number: 8), style: style(color)))
+            let px = TestImage.pixels(render(doc))
+            var dark = 0, white = 0
+            for y in 40..<60 { for x in 40..<60 {
+                if px[y][x].r < 80 && px[y][x].g < 80 && px[y][x].b < 80 { dark += 1 }
+                if px[y][x].r > 230 && px[y][x].g > 230 && px[y][x].b > 230 { white += 1 }
+            } }
+            return (dark, white)
+        }
+        let yellow = counts(.yellow), blue = counts(.blue)
+        #expect(yellow.dark > 5 && yellow.white == 0)
+        #expect(blue.white > 5 && blue.dark == 0)
+    }
+
     // MARK: - Transparency-layer clipping (must not change a single pixel)
 
     /// Six mixed shapes whose ink and shadow reach past their nominal bounds: a thick diagonal arrow (the head

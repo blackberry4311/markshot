@@ -85,4 +85,14 @@ import Testing
         #expect(c.cgColor.components == [1, 0, 0.5, 1])
         #expect(StyleColor(red: .nan, green: 0, blue: 0).red == 0)
     }
+
+    @Test func textColourFlipsOnlyOnLightFills() {
+        let white = StyleColor(red: 1, green: 1, blue: 1)
+        for preset in PaletteColor.allCases {
+            #expect(preset.styleColor.textColor == (preset == .yellow ? .black : white), "\(preset)")
+        }
+        #expect(StyleColor(hex: 0xF0F0F0).textColor == .black)
+        #expect(StyleColor(hex: 0x303030).textColor == white)
+        #expect(abs(white.luminance - 1) < 1e-9 && StyleColor(red: 0, green: 0, blue: 0).luminance == 0)
+    }
 }
