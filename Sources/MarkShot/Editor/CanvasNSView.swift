@@ -31,15 +31,19 @@ final class CanvasNSView: NSView {
 
     var gesture: Gesture? {
         didSet {
-            if gesture == nil { dragSnapshot = nil }
+            if gesture == nil { dragSnapshot = nil; pendingSnapshotKey = nil }
             needsDisplay = true
         }
     }
 
     /// During a drag, everything that doesn't change, rendered once (see `drawDragLayered`).
-    private var dragSnapshot: DragSnapshot?
+    private var dragSnapshot: DragCache?
+    /// The snapshot key of the last frame that had none: a snapshot is built only once the key holds for two
+    /// frames in a row, so autoscroll or zooming mid-drag (a new key every frame) keeps the full redraw
+    /// instead of rendering a snapshot per frame, and a click that never drags costs nothing extra.
+    private var pendingSnapshotKey: DragCache.Key?
 
-    private struct DragSnapshot {
+    private struct DragCache {
         struct Key: Equatable {
             let annotations: [Annotation]
             let excluding: Set<UUID>
@@ -47,6 +51,8 @@ final class CanvasNSView: NSView {
             let transform: CanvasTransform
             let rect: NSRect
             let deviceScale: CGFloat
+            let colorSpace: CGColorSpace
+            let appearance: NSAppearance.Name
         }
         let key: Key
         let image: CGImage
@@ -143,8 +149,7 @@ final class CanvasNSView: NSView {
             // the CTM when it is usable.
             let ctmScale = abs(ctx.ctm.a)
             let deviceScale = ctmScale > 0 && ctmScale.isFinite ? ctmScale : (window?.backingScaleFactor ?? 1)
-            if !drawDragLayered(in: ctx, transform: t, deviceScale: deviceScale) {
-                dragSnapshot = nil
+            if !drawDragLayered(in: ctx, dirtyRect: dirtyRect, transform: t, deviceScale: deviceScale) {
                 ctx.saveGState()
                 applyImageSpace(t, deviceScale: deviceScale, to: ctx)
                 AnnotationRenderer.draw(doc, in: ctx, excluding: excluding, backingScale: deviceScale)
@@ -174,12 +179,15 @@ final class CanvasNSView: NSView {
     }
 
     /// A drag drawn cheaply: the document without the dragged shape and the shapes above it is rendered once
-    /// into a snapshot of the visible area (at device resolution, in the window's colour space); each redraw
-    /// draws that snapshot, then the dragged shape and the shapes above it (`GestureLayers`, pixel-for-pixel a
-    /// full redraw). The snapshot is rebuilt when the zoom, scroll position, crop or document changes, and
+    /// into a snapshot of the visible area (`DragSnapshotRenderer`: device resolution, the window's colour
+    /// space, the canvas background); each redraw draws that snapshot, then the dragged shape and the shapes
+    /// above it (`GestureLayers`, pixel-for-pixel a full redraw). The snapshot is rebuilt when the zoom, scroll
+    /// position, crop, document, screen or appearance changes (once the change holds for two frames), and
     /// dropped when the drag ends. Returns false (draw everything) when not dragging, while a text edit is
-    /// open, or when a pixelate region is drawn or dragged.
-    private func drawDragLayered(in ctx: CGContext, transform t: CanvasTransform, deviceScale: CGFloat) -> Bool {
+    /// open, when a pixelate region is drawn or dragged, when AppKit asks for more than the visible area,
+    /// when the visible area isn't on whole device pixels, or while there is no snapshot yet.
+    private func drawDragLayered(in ctx: CGContext, dirtyRect: NSRect, transform t: CanvasTransform,
+                                 deviceScale: CGFloat) -> Bool {
         guard textEditor == nil, let gesture else { return false }
         let editedID: UUID?
         let live: [Annotation]
@@ -200,14 +208,27 @@ final class CanvasNSView: NSView {
         guard let plan = GestureLayers.plan(annotations: doc.annotations, editedID: editedID,
                                             previewIsPixelate: previewIsPixelate) else { return false }
         let rect = NSIntegralRect(visibleRect.intersection(bounds))
-        guard !rect.isEmpty else { return false }
-        let key = DragSnapshot.Key(annotations: doc.annotations, excluding: plan.snapshotExcluding,
-                                   visibleImageRect: state.visibleImageRect, transform: t, rect: rect,
-                                   deviceScale: deviceScale)
+        guard !rect.isEmpty, rect.contains(dirtyRect), Self.isOnDevicePixels(rect, in: ctx) else { return false }
+        let space = window?.colorSpace?.cgColorSpace.flatMap { $0.model == .rgb ? $0 : nil }
+            ?? CGColorSpace(name: CGColorSpace.displayP3)!
+        let key = DragCache.Key(annotations: doc.annotations, excluding: plan.snapshotExcluding,
+                                visibleImageRect: state.visibleImageRect, transform: t, rect: rect,
+                                deviceScale: deviceScale, colorSpace: space, appearance: effectiveAppearance.name)
         if dragSnapshot?.key != key {
-            guard let image = makeDragSnapshot(doc, excluding: plan.snapshotExcluding, transform: t, rect: rect,
-                                               deviceScale: deviceScale) else { return false }
-            dragSnapshot = DragSnapshot(key: key, image: image)
+            dragSnapshot = nil
+            guard pendingSnapshotKey == key else {
+                pendingSnapshotKey = key
+                return false
+            }
+            var background = CGColor(gray: 0.5, alpha: 1)
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                background = NSColor.underPageBackgroundColor.cgColor
+            }
+            guard let image = DragSnapshotRenderer.render(doc, excluding: plan.snapshotExcluding, transform: t,
+                                                          visibleImageRect: state.visibleImageRect, rect: rect,
+                                                          deviceScale: deviceScale, colorSpace: space,
+                                                          background: background) else { return false }
+            dragSnapshot = DragCache(key: key, image: image)
         }
         guard let snapshot = dragSnapshot?.image else { return false }
 
@@ -226,25 +247,12 @@ final class CanvasNSView: NSView {
         return true
     }
 
-    /// The document minus `excluding`, drawn as `draw(_:)` would draw it into `rect` (view points), on a clear
-    /// background (the view's own background shows through outside the image).
-    private func makeDragSnapshot(_ doc: MarkupDocument, excluding: Set<UUID>, transform t: CanvasTransform,
-                                  rect: NSRect, deviceScale: CGFloat) -> CGImage? {
-        let width = Int((rect.width * deviceScale).rounded(.up)), height = Int((rect.height * deviceScale).rounded(.up))
-        guard width > 0, height > 0 else { return nil }
-        let windowSpace = window?.colorSpace?.cgColorSpace
-        let space = windowSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                     space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-                                         | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        // y-down device pixels, then view points with `rect`'s top-left at the origin.
-        bitmap.translateBy(x: 0, y: CGFloat(height))
-        bitmap.scaleBy(x: 1, y: -1)
-        bitmap.scaleBy(x: deviceScale, y: deviceScale)
-        bitmap.translateBy(x: -rect.minX, y: -rect.minY)
-        applyImageSpace(t, deviceScale: deviceScale, to: bitmap)
-        AnnotationRenderer.draw(doc, in: bitmap, excluding: excluding, backingScale: deviceScale)
-        return bitmap.makeImage()
+    /// Whether `rect` (view points) starts and ends on whole device pixels, so the snapshot's pixels land
+    /// exactly on the screen's.
+    private static func isOnDevicePixels(_ rect: NSRect, in ctx: CGContext) -> Bool {
+        let device = rect.applying(ctx.userSpaceToDeviceSpaceTransform)
+        func whole(_ v: CGFloat) -> Bool { abs(v - v.rounded()) < 0.01 }
+        return whole(device.minX) && whole(device.minY) && whole(device.width) && whole(device.height)
     }
 
     /// The crop being drawn (or pending) outlined, with everything outside it dimmed 50%. A click that is not

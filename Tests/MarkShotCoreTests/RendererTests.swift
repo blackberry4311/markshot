@@ -335,6 +335,43 @@ import Testing
         #expect(mismatch == 0)
     }
 
+    /// The drag snapshot at a Retina scale must match a full render into a bitmap with the same transform:
+    /// same shadow size (a bitmap's base space is device pixels) and highlighter multiply over the same
+    /// background where the screenshot is transparent.
+    @Test func dragSnapshotMatchesFullRenderAt2x() {
+        // Left half opaque white, right half transparent (like a window capture's shadow area).
+        let ctxImage = AnnotationRenderer.makeContext(size: CGSize(width: 100, height: 100))
+        ctxImage.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctxImage.fill(CGRect(x: 0, y: 0, width: 50, height: 100))
+        var doc = MarkupDocument(image: ctxImage.makeImage()!, scale: 1)
+        doc.add(Annotation(kind: .rect(CGRect(x: 20, y: 20, width: 60, height: 40)), style: style(.black, .thick)))
+        doc.add(Annotation(kind: .highlight(CGRect(x: 10, y: 70, width: 80, height: 20)), style: style(.yellow)))
+        let grey = CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [0.5, 0.5, 0.5, 1])!
+        let t = CanvasTransform(zoom: 1, offset: CGPoint(x: 10, y: 10))
+        let rect = CGRect(x: 0, y: 0, width: 120, height: 120)
+        let snapshot = DragSnapshotRenderer.render(doc, excluding: [], transform: t,
+                                                   visibleImageRect: CGRect(x: 0, y: 0, width: 100, height: 100),
+                                                   rect: rect, deviceScale: 2,
+                                                   colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, background: grey)!
+        let reference = AnnotationRenderer.makeContext(size: CGSize(width: 240, height: 240))
+        reference.setFillColor(grey)
+        reference.fill(CGRect(x: 0, y: 0, width: 240, height: 240))
+        reference.scaleBy(x: 2, y: 2)
+        reference.translateBy(x: 10, y: 10)
+        reference.clip(to: CGRect(x: 0, y: 0, width: 100, height: 100))
+        reference.interpolationQuality = CanvasInterpolation.quality(zoom: 1, backingScale: 2)
+        AnnotationRenderer.draw(doc, in: reference, backingScale: 1)
+        let a = TestImage.pixels(snapshot), b = TestImage.pixels(reference.makeImage()!)
+        var mismatch = 0
+        for y in a.indices { for x in a[y].indices {
+            let p = a[y][x], q = b[y][x]
+            if abs(Int(p.r) - Int(q.r)) > 1 || abs(Int(p.g) - Int(q.g)) > 1 || abs(Int(p.b) - Int(q.b)) > 1 { mismatch += 1 }
+        } }
+        #expect(mismatch == 0)
+        // The shadow below the rect reaches as far as at 1x, doubled (not half of it).
+        #expect(a[(64 + 10) * 2 + 3][(50 + 10) * 2].r < 250)
+    }
+
     @Test func gesturePlanRules() {
         let doc = mixedDocument(scale: 1)
         let ids = doc.annotations.map(\.id)
