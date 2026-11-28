@@ -16,7 +16,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
     /// Whether this editor came from a capture (rather than Open Image…). Fixed at open time: unlike
     /// `captureURL`, it stays true after the temporary file is deleted.
     let isCapture: Bool
-    /// When the image was captured or opened; names an auto-saved capture.
+    /// The moment of the shot for a capture (names its saved, shared and dragged files), or when it was opened.
     let createdAt: Date
     /// Called once the window is closing, after the capture file is deleted; the owner forgets the editor.
     var onClose: ((EditorWindowController) -> Void)?
@@ -52,6 +52,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
                                          onCopy: { [weak self] scale in self?.copyImage(scale) },
                                          onSave: { [weak self] in self?.saveImage() },
                                          onShare: { [weak self] view, rect in self?.shareImage(from: view, rect: rect) },
+                                         onDelete: isCapture ? { [weak self] in self?.deleteScreenshot() } : nil,
                                          onAction: { [weak self] in self?.focusEditor() })
 
         scrollView.hasVerticalScroller = true
@@ -197,6 +198,19 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         onClose?(self)
     }
 
+    /// Delete Screenshot (toolbar trash button, File menu, ⌘⌫): throws a capture away at once, with no prompt
+    /// even when annotations weren't copied or saved, and writes nothing to the screenshot folder whatever the
+    /// auto-save setting. `close()` skips the close gate (`windowShouldClose`), so neither auto-save nor the
+    /// unsaved-changes sheet runs; `windowWillClose` deletes the temporary file as on any close.
+    /// Only for captures (an opened image is the user's own file), and never behind a sheet.
+    func deleteScreenshot() {
+        guard isCapture, let window, window.attachedSheet == nil else { return }
+        canvas.cancelGesture()
+        window.close()
+    }
+
+    @objc func deleteScreenshot(_ sender: Any?) { deleteScreenshot() }
+
     /// Deletes the temporary capture file, if any. Called on window close and on app quit.
     func deleteCaptureFile() {
         if let captureURL { try? FileManager.default.removeItem(at: captureURL) }
@@ -274,7 +288,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.directoryURL = URL.desktopDirectory
-        panel.nameFieldStringValue = Exporter.defaultFileName(for: Date())
+        // A capture is named for the moment of the shot; an opened image for now (as auto-save does).
+        panel.nameFieldStringValue = Exporter.defaultFileName(for: isCapture ? createdAt : Date())
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
             do {
@@ -363,6 +378,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
             ShortcutAction("Open Image…", #selector(OpenImageResponder.openImage(_:)))
         case .close:
             ShortcutAction("Close", #selector(NSWindow.performClose(_:)), editor: { $0.window?.performClose(nil) })
+        case .deleteScreenshot:
+            // While typing, ⌘⌫ keeps its text meaning (delete to the start of the line).
+            ShortcutAction("Delete Screenshot", #selector(deleteScreenshot(_:)), editor: { $0.deleteScreenshot() },
+                           textEditing: { $0.sendToTextEditor(#selector(NSResponder.deleteToBeginningOfLine(_:))) })
         case .save:
             ShortcutAction("Save…", #selector(saveDocument(_:)), editor: { $0.saveImage() })
         case .undo:
@@ -513,6 +532,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
 }
 
 extension EditorWindowController: NSMenuItemValidation {
+    /// Delete Screenshot is enabled only for a capture with no sheet attached.
     /// Copy, Copy 1×, Save and the zoom items do nothing useful behind a sheet (the Save panel or the close
     /// prompt): they would copy the image from under the panel or zoom a canvas the user can't work with, so
     /// they are disabled while one is attached. (Their key equivalents are gated by `editorHasKeyFocus`.)
@@ -521,6 +541,8 @@ extension EditorWindowController: NSMenuItemValidation {
         case #selector(copy(_:)), #selector(copyOneX(_:)), #selector(saveDocument(_:)),
              #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(zoomToFit(_:)):
             return window?.attachedSheet == nil
+        case #selector(deleteScreenshot(_:)):
+            return isCapture && window?.attachedSheet == nil
         default:
             return true
         }

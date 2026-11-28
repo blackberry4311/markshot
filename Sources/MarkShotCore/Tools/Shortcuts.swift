@@ -1,6 +1,6 @@
 /// A command reachable by a keyboard shortcut, in the main menu, the editor window, or both.
 public enum ShortcutCommand: String, CaseIterable, Sendable {
-    case settings, closeAllWindows, quit, open, close, save
+    case settings, closeAllWindows, quit, open, close, deleteScreenshot, save
     case undo, redo, cut, copy, copyOneX, paste, selectAll
     case zoomIn, zoomOut, zoomToFit
 }
@@ -23,6 +23,9 @@ public struct Shortcut: Equatable, Sendable {
 /// The app's single shortcut table. The main menu takes its key equivalents from it and the editor window
 /// matches key presses against it; what each command does lives in the app (`EditorWindowController.shortcutAction(for:)`).
 public enum Shortcuts {
+    /// The ⌫ (Delete) key as a key press reports it.
+    public static let deleteKey = "\u{7F}"
+
     public static let all: [Shortcut] = [
         Shortcut(.settings, KeyChord(key: ",", modifiers: .command)),
         // MarkShot lives in the menu bar: ⌘Q closes its windows and keeps it running; ⌥⌘Q really quits.
@@ -30,6 +33,8 @@ public enum Shortcuts {
         Shortcut(.quit, KeyChord(key: "q", modifiers: [.command, .option])),
         Shortcut(.open, KeyChord(key: "o", modifiers: .command)),
         Shortcut(.close, KeyChord(key: "w", modifiers: .command)),
+        // ⌫ arrives as DEL ("\u{7F}") in `charactersIgnoringModifiers`; the menu shows it as ⌫.
+        Shortcut(.deleteScreenshot, KeyChord(key: Shortcuts.deleteKey, modifiers: .command)),
         Shortcut(.save, KeyChord(key: "s", modifiers: .command)),
         Shortcut(.undo, KeyChord(key: "z", modifiers: .command)),
         Shortcut(.redo, KeyChord(key: "z", modifiers: [.command, .shift])),

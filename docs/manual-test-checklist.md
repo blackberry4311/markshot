@@ -253,3 +253,17 @@ Use a Retina display, plus a 1× display where noted.
 172. ⌘Z after drawing a long scribble removes the whole stroke in one step (menu shows "Undo Add Pen"); ⇧⌘Z brings it back. The same for moving, recolouring and deleting a stroke.
 173. Draw strokes over a busy part of a screenshot, then Copy, Save, Share and close with auto-save on (and open the capture from the floating thumbnail): the strokes appear with their soft shadow in each result, matching the editor.
 174. Hold the mouse down and scribble for 10 seconds or more: the editor stays responsive, the stroke keeps following the mouse, and the result is still smooth.
+
+## v0.10
+
+175. Capture a region: the editor toolbar ends with a trash button (tooltip "Delete screenshot (⌘⌫)"), and File shows **Delete Screenshot ⌘⌫** after Close. Open an image with Open Image…: no trash button, and File ▸ Delete Screenshot is greyed out; ⌘⌫ on its canvas does nothing.
+176. With auto-save off, draw an arrow on a capture and click the trash button: the editor closes at once with no sheet. Nothing is written to the screenshot folder and no `markshot-*.png` for it remains in `$TMPDIR`.
+177. With auto-save on, capture, annotate and press ⌘⌫: the editor closes without asking and nothing is written to the screenshot folder. Close another capture with ⌘W: it is still auto-saved as before.
+178. Add a text annotation and, while typing, press ⌘⌫: the text before the cursor on that line is deleted and the editor stays open. Click away to finish the text, then ⌘⌫ deletes the screenshot.
+179. Press ⌘S on a capture and, with the Save panel open, press ⌘⌫ in its name field: it edits the name (the screenshot isn't deleted), and File ▸ Delete Screenshot is greyed out while the panel is open. The trash button does nothing while the panel is open.
+180. Press ⌘⌫ during a pen or arrow drag (mouse still down): the editor closes cleanly, with no stray shape or error.
+181. Exact time: start a Region capture with a clock showing seconds on screen, drag slowly for a few seconds and release on a known second. With auto-save on, close the editor: the file name's time is the second you released, not later. The same for Window (the click) and Full Screen.
+182. With the floating thumbnail on, capture and let it time out with auto-save on, and drag another one into Finder: both names carry the moment of the shot (not 5 seconds later, not the drop time).
+183. Editor ⌘S on a capture: the Save panel proposes `Screenshot <capture time>.png` even if you wait a minute before pressing ⌘S. On an opened image it proposes the current time.
+184. Editor Share and thumbnail Share…/Save…: the file is named for the moment of the shot.
+185. Two captures within the same second (e.g. Full Screen twice quickly) with auto-save on: the second file gets ` (2)`; nothing is overwritten.

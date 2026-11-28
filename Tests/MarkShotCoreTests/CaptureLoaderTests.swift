@@ -8,10 +8,13 @@ private final class WritingRunner: ProcessRunning, @unchecked Sendable {
     private var _outputs: [URL] = []
     let exitCode: Int32
     let bytes: Data?
+    /// When set, the written file's creation date is set to this, as if the shot was taken then.
+    let creationDate: Date?
 
-    init(exitCode: Int32 = 0, bytes: Data?) {
+    init(exitCode: Int32 = 0, bytes: Data?, creationDate: Date? = nil) {
         self.exitCode = exitCode
         self.bytes = bytes
+        self.creationDate = creationDate
     }
 
     var outputs: [URL] { lock.withLock { _outputs } }
@@ -21,6 +24,9 @@ private final class WritingRunner: ProcessRunning, @unchecked Sendable {
             let url = URL(fileURLWithPath: path)
             lock.withLock { _outputs.append(url) }
             try bytes.write(to: url)
+            if let creationDate {
+                try FileManager.default.setAttributes([.creationDate: creationDate], ofItemAtPath: path)
+            }
         }
         return exitCode
     }
@@ -45,6 +51,26 @@ private final class WritingRunner: ProcessRunning, @unchecked Sendable {
         #expect(FileManager.default.fileExists(atPath: result.url.path))
         #expect(result.image.width == 2)
         #expect(result.scale == 2)
+    }
+
+    @Test func captureTimeIsTheFileCreationDate() async throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let png = Exporter.pngData(TestImage.solid(width: 2, height: 2, r: 1, g: 2, b: 3), dpi: 144)
+        let shot = Date(timeIntervalSince1970: 1_800_000_000)
+        let capturer = ScreenCapturer(runner: WritingRunner(bytes: png, creationDate: shot), directory: dir)
+
+        let result = try #require(try await CaptureLoader.captureAndLoad(
+            .region, capturer: capturer, fallbackScale: 1,
+            isCapture: { TempCaptures.isCapture($0, in: dir) },
+            now: { Date(timeIntervalSince1970: 1_800_000_009) }))
+
+        #expect(abs(result.capturedAt.timeIntervalSince(shot)) < 1)
+    }
+
+    @Test func captureTimeFallsBackToNow() {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(CaptureLoader.captureTime(of: missing, now: { now }) == now)
     }
 
     @Test func unreadableCaptureIsDeleted() async throws {

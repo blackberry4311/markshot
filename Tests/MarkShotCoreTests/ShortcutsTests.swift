@@ -53,6 +53,8 @@ import Testing
         #expect(Shortcuts.command(matching: "q", modifiers: [.command, .option]) == .quit)
         #expect(Shortcuts.command(matching: "s", modifiers: [.command, .control]) == nil)
         #expect(Shortcuts.command(matching: nil, modifiers: .command) == nil)
+        #expect(Shortcuts.command(matching: "\u{7F}", modifiers: .command) == .deleteScreenshot)
+        #expect(Shortcuts.command(matching: "\u{7F}", modifiers: []) == nil)
     }
 
     @Test func settingsIsCommandComma() {

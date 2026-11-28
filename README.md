@@ -9,6 +9,7 @@ A lightweight macOS menu bar app for taking a screenshot, annotating it, and pas
   - **⌥⌘C** copies at 1×, so the image pastes at the size it looked on screen.
   - **⌘S** saves a PNG.
   - **Share** opens the macOS share picker (AirDrop, Messages, Mail, Notes…) with the annotated PNG.
+- **Delete:** the trash button (⌘⌫) throws a capture away at once: no question, and nothing saved, even with auto-save on.
 - **Floating thumbnail:** after a capture, a small preview floats in the bottom-right corner, like the macOS screenshot tool. Click it to annotate, drag it into another app, right-click it for Copy, Save…, Share… or Delete, or ignore it.
 - **Auto-save (optional):** save each screenshot as a PNG when you close its editor, like the macOS screenshot tool.
 
@@ -77,7 +78,7 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
 - **Show floating thumbnail after a capture** (on by default) shows a [floating thumbnail](#floating-thumbnail) after each capture instead of opening the editor straight away. The caption under it says what happens to a thumbnail you ignore: "If you ignore it, it’s saved to <folder>." with auto-save on, or "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it." with it off.
 - **Save screenshots when closing the editor** (off by default) saves each screenshot as a PNG when you close its editor, like the macOS screenshot tool:
   - **Folder:** the macOS screenshot location (set in macOS's ⇧⌘5 → Options), if that folder exists; otherwise your Desktop. The caption under the switch shows the folder, and is updated when you come back to the Settings window. MarkShot has no folder setting of its own.
-  - **Name:** `Screenshot yyyy-MM-dd at HH.mm.ss.png`, with the capture time for captures and the closing time for opened images. If the name is taken, ` (2)`, ` (3)`… is added; nothing is overwritten.
+  - **Name:** `Screenshot yyyy-MM-dd at HH.mm.ss.png`, with the capture time for captures (the moment of the shot, to the second) and the closing time for opened images. If the name is taken, ` (2)`, ` (3)`… is added; nothing is overwritten.
   - **Captures** are always saved, even untouched or already copied. **Opened images** (Open Image…) are saved only if you annotated or cropped them, always as a new file; the original is never changed. Nothing is saved again if you already saved the same content with ⌘S.
   - With it on, closing (⌘W, close button) and quitting save without asking. If a save fails (for example the folder isn't writable), the window stays open and a sheet says why and which folder; on quit, the screenshots that saved close, the ones that didn't stay open, and MarkShot doesn't quit.
   - The first auto-save to Desktop, Documents or Downloads makes macOS ask for access; you can change it later in System Settings → Privacy & Security → Files and Folders.
@@ -112,6 +113,7 @@ The **Share** button in the editor toolbar (after Save) opens the standard macOS
 | Undo / Redo | ⌘Z / ⇧⌘Z (while typing, these undo the typing) |
 | Zoom in / out / fit | ⌘+ / ⌘− / ⌘0 |
 | Delete selection | ⌫ |
+| Delete screenshot (captures only: closes without saving or asking, even with auto-save on) | ⌘⌫ (or the trash button; while typing, ⌘⌫ deletes to the start of the line) |
 | Close | ⌘W (asks first if there are changes you haven't copied or saved; saves instead when **Save screenshots when closing the editor** is on) |
 | Close all MarkShot windows (keeps MarkShot in the menu bar) | ⌘Q |
 | Quit MarkShot | ⌥⌘Q, the menu bar icon → Quit, or **Quit MarkShot** in Settings |
@@ -141,7 +143,7 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.9). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.10). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
@@ -154,12 +156,11 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
 - [ ] **Own save folder option.** Auto-save follows the macOS screenshot folder (set in ⇧⌘5 → Options); add a "Choose…" override in Settings for people who want MarkShot files kept apart.
-- [ ] **Exact capture time in file names.** Auto-saved and shared files use the time the editor opened, which can be a second after the shot.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
 - [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
 - [ ] **Recover a discarded thumbnail.** With auto-save off, an ignored thumbnail is thrown away; a short "Undo" (or a recent-captures list in the menu bar) would make that safe.
 - [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–174 for v0.6–v0.9 and the ⌘Q change have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–185 for v0.6–v0.10 and the ⌘Q change have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -170,3 +171,5 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Drag the floating thumbnail into another app, and a right-click menu on it (Open in Editor, Copy, Save…, Share…, Delete) (v0.8).
 - [x] ⌘Q closes MarkShot's windows and keeps it in the menu bar; ⌥⌘Q, the menu bar Quit or the Settings button really quit.
 - [x] Free draw (pen) tool, key P: smooth freehand strokes in the shared colour and width, each one selectable, movable and undoable; a click leaves a dot (v0.9).
+- [x] Exact capture time in file names: the moment of the shot, not the moment MarkShot got the file; the editor's Save… also proposes it (v0.10).
+- [x] Delete button in the editor (trash, ⌘⌫, File ▸ Delete Screenshot): throws a capture away without asking or saving (v0.10).

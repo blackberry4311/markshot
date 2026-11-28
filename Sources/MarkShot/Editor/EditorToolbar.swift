@@ -1,7 +1,7 @@
 import SwiftUI
 import MarkShotCore
 
-/// Tools, palette, stroke widths, then Copy / Save. Hosted in an `NSHostingView` above the canvas.
+/// Tools, palette, stroke widths, then Copy / Save / Share, and Delete for captures. Hosted in an `NSHostingView` above the canvas.
 @MainActor
 struct EditorToolbar: View {
     let state: EditorState
@@ -10,6 +10,8 @@ struct EditorToolbar: View {
     var onSave: (() -> Void)?
     /// Gets the Share button's view and its bounds, to anchor the share picker.
     var onShare: ((NSView, NSRect) -> Void)?
+    /// Delete Screenshot; nil hides the button (editors of opened images, whose file is the user's).
+    var onDelete: (() -> Void)?
     /// Runs after every toolbar action; the editor window uses it to hand keyboard focus back to the
     /// canvas (or an open text edit), so the editor's shortcuts keep working after a toolbar click.
     var onAction: (() -> Void)?
@@ -50,6 +52,11 @@ struct EditorToolbar: View {
                 .disabled(onSave == nil)
                 .help("Save as PNG (⌘S)")
             ShareButton(isEnabled: onShare != nil) { view in perform { onShare?(view, view.bounds) } }
+            if let onDelete {
+                Button { perform { onDelete() } } label: { Label("Delete Screenshot", systemImage: "trash") }
+                    .labelStyle(.iconOnly)
+                    .help("Delete screenshot (⌘⌫)")
+            }
         }
         .focusable(false)
         .padding(.horizontal, 10)

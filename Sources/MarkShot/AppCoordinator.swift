@@ -33,11 +33,11 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
                 if SettingsKeys.showsFloatingThumbnail {
                     // The thumbnail owns the temporary file until it is opened, saved or discarded.
                     ThumbnailController.shared.show(image: capture.image, scale: capture.scale,
-                                                    captureURL: capture.url, capturedAt: Date(),
+                                                    captureURL: capture.url, capturedAt: capture.capturedAt,
                                                     screen: NSScreen.underMouse)
                 } else {
                     openEditor(image: capture.image, scale: capture.scale, title: nil, captureURL: capture.url,
-                               createdAt: Date())
+                               createdAt: capture.capturedAt)
                 }
             } catch {
                 showError(error, otherwise: Self.captureFailedTitle)
@@ -65,7 +65,7 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
     }
 
     /// Opens and activates an editor. `captureURL` is a capture's temporary file, which the editor then owns
-    /// (nil for Open Image…); `createdAt` is the capture or open time, which names an auto-saved capture.
+    /// (nil for Open Image…); `createdAt` is the moment of the shot (`CaptureLoader.captureTime`) or the open time.
     @discardableResult
     func openEditor(image: CGImage, scale: CGFloat, title: String?, captureURL: URL?,
                     createdAt: Date) -> EditorWindowController {
@@ -156,7 +156,7 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
         app.addItem(menuItem(.quit))
         add(app, to: main)
 
-        let file = menu("File", [.open, .close, .save])
+        let file = menu("File", [.open, .close, .deleteScreenshot, .save])
         add(file, to: main)
 
         let edit = menu("Edit", [.undo, .redo])
@@ -183,7 +183,8 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
         let action = EditorWindowController.shortcutAction(for: command)
         let item = NSMenuItem(title: action.menuTitle, action: action.selector, keyEquivalent: "")
         if let chord = Shortcuts.menuChord(for: command) {
-            item.keyEquivalent = chord.key
+            // A menu shows ⌫ for the backspace character, not for the DEL a key press reports.
+            item.keyEquivalent = chord.key == Shortcuts.deleteKey ? "\u{8}" : chord.key
             item.keyEquivalentModifierMask = NSEvent.ModifierFlags(chord.modifiers)
         }
         // Open Image…, Settings… and Close All Windows are handled by no window, so they are not left to the
