@@ -168,5 +168,5 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Auto-save on close to the macOS screenshot folder, and a Share button (v0.7).
 - [x] Floating thumbnail after a capture: click to annotate, ignore or swipe away to save or discard by the auto-save setting (v0.8).
 - [x] Drag the floating thumbnail into another app, and a right-click menu on it (Open in Editor, Copy, Save…, Share…, Delete) (v0.8).
-- [x] Free draw (pen) tool (v0.9).
 - [x] ⌘Q closes MarkShot's windows and keeps it in the menu bar; ⌥⌘Q, the menu bar Quit or the Settings button really quit.
+- [x] Free draw (pen) tool, key P: smooth freehand strokes in the shared colour and width, each one selectable, movable and undoable; a click leaves a dot (v0.9).
