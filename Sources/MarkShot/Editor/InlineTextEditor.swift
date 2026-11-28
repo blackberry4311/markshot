@@ -29,7 +29,7 @@ final class InlineTextEditor: NSObject, NSTextViewDelegate {
 
     private struct Look: Equatable {
         let fontSize: CGFloat
-        let color: PaletteColor
+        let color: StyleColor
         let isCallout: Bool
         let haloOutline: CGFloat
     }
@@ -293,6 +293,10 @@ private final class EditorTextView: NSTextView {
     }
 
     @objc func undo(_ sender: Any?) { undoTyping() }
+
+    /// The colour panel recolours the whole annotation through the toolbar path (`ColorPanelController`); it
+    /// must not also restyle the typed text on its own.
+    override func changeColor(_ sender: Any?) {}
 
     @objc func redo(_ sender: Any?) { redoTyping() }
 

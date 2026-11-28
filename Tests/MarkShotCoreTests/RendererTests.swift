@@ -23,7 +23,7 @@ import Testing
         return ctx.makeImage()!
     }
 
-    private func style(_ c: PaletteColor, _ w: StrokeWidth = .thick) -> AnnotationStyle {
+    private func style(_ c: StyleColor, _ w: StrokeWidth = .thick) -> AnnotationStyle {
         AnnotationStyle(color: c, width: w, fontSize: 18)
     }
 
@@ -35,6 +35,14 @@ import Testing
         #expect(edge.r > 200 && edge.g < 90)
         let mid = TestImage.pixel(img, x: 50, y: 50)
         #expect(mid.r == 255 && mid.g == 255 && mid.b == 255)
+    }
+
+    @Test func customColourRendersExactly() {
+        var doc = MarkupDocument(image: white(), scale: 1)
+        let teal = StyleColor(hex: 0x208080)
+        doc.add(Annotation(kind: .rect(CGRect(x: 10, y: 10, width: 80, height: 80)), style: style(teal)))
+        let edge = TestImage.pixel(render(doc), x: 10, y: 50)
+        #expect(abs(Int(edge.r) - 0x20) <= 3 && abs(Int(edge.g) - 0x80) <= 3 && abs(Int(edge.b) - 0x80) <= 3)
     }
 
     @Test func yAxisPointsDown() {

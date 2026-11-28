@@ -1,26 +1,65 @@
 import CoreGraphics
 
+/// An opaque colour in sRGB, each component 0…1. Annotations store this, so any colour works; the six
+/// toolbar presets are `PaletteColor`s (and the static members below).
+public struct StyleColor: Hashable, Sendable {
+    public let red: CGFloat
+    public let green: CGFloat
+    public let blue: CGFloat
+
+    /// Components outside 0…1 (e.g. from an extended-range colour) are clamped.
+    public init(red: CGFloat, green: CGFloat, blue: CGFloat) {
+        self.red = Self.clamp(red)
+        self.green = Self.clamp(green)
+        self.blue = Self.clamp(blue)
+    }
+
+    /// `0xRRGGBB`.
+    public init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255)
+    }
+
+    public init(_ preset: PaletteColor) { self = preset.styleColor }
+
+    public var cgColor: CGColor {
+        CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [red, green, blue, 1])!
+    }
+
+    public static let red = PaletteColor.red.styleColor
+    public static let orange = PaletteColor.orange.styleColor
+    public static let yellow = PaletteColor.yellow.styleColor
+    public static let green = PaletteColor.green.styleColor
+    public static let blue = PaletteColor.blue.styleColor
+    public static let black = PaletteColor.black.styleColor
+
+    private static func clamp(_ v: CGFloat) -> CGFloat { v.isNaN ? 0 : min(max(v, 0), 1) }
+}
+
+/// The six one-click colours in the editor toolbar.
 public enum PaletteColor: CaseIterable, Sendable {
     case red, orange, yellow, green, blue, black
 
-    public var cgColor: CGColor {
-        let hex: UInt32
+    public var hex: UInt32 {
         switch self {
-        case .red: hex = 0xFF3B30
-        case .orange: hex = 0xFF9500
-        case .yellow: hex = 0xFFCC00
-        case .green: hex = 0x34C759
-        case .blue: hex = 0x007AFF
-        case .black: hex = 0x1C1C1E
+        case .red: return 0xFF3B30
+        case .orange: return 0xFF9500
+        case .yellow: return 0xFFCC00
+        case .green: return 0x34C759
+        case .blue: return 0x007AFF
+        case .black: return 0x1C1C1E
         }
-        return CGColor(
-            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-            components: [
-                CGFloat((hex >> 16) & 0xFF) / 255,
-                CGFloat((hex >> 8) & 0xFF) / 255,
-                CGFloat(hex & 0xFF) / 255,
-                1,
-            ])!
+    }
+
+    public var styleColor: StyleColor { StyleColor(hex: hex) }
+
+    public var cgColor: CGColor { styleColor.cgColor }
+
+    /// The preset with exactly this colour, if any.
+    public init?(_ color: StyleColor) {
+        guard let match = Self.allCases.first(where: { $0.styleColor == color }) else { return nil }
+        self = match
     }
 }
 
@@ -37,11 +76,11 @@ public enum StrokeWidth: CaseIterable, Sendable {
 }
 
 public struct AnnotationStyle: Equatable, Sendable {
-    public var color: PaletteColor
+    public var color: StyleColor
     public var width: StrokeWidth
     public var fontSize: CGFloat
 
-    public init(color: PaletteColor, width: StrokeWidth, fontSize: CGFloat) {
+    public init(color: StyleColor, width: StrokeWidth, fontSize: CGFloat) {
         self.color = color
         self.width = width
         self.fontSize = fontSize

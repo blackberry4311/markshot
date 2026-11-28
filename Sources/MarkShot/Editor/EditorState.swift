@@ -81,7 +81,7 @@ final class EditorState {
 
     /// Recolors the selection as one undo step and sets the color for new annotations of its tool
     /// (or of the current tool when nothing is selected).
-    func setColor(_ color: PaletteColor) {
+    func setColor(_ color: StyleColor) {
         styles.setColor(color, for: styleTarget)
         restyleSelection("Change Color") { $0.color = color }
     }

@@ -50,4 +50,32 @@ import Testing
         #expect(styles.highlight.color == .blue)
         #expect(styles.shared == .default)
     }
+
+    @Test func customColourIsSharedNotHighlight() {
+        var styles = ToolStyles()
+        let custom = StyleColor(red: 0.2, green: 0.4, blue: 0.6)
+        styles.setColor(custom, for: .arrow)
+        #expect(styles.style(for: .pen).color == custom)
+        #expect(styles.style(for: .highlight).color == .yellow)
+    }
+
+    @Test func presetsKeepTheirValues() {
+        let hexes: [PaletteColor: UInt32] = [.red: 0xFF3B30, .orange: 0xFF9500, .yellow: 0xFFCC00,
+                                            .green: 0x34C759, .blue: 0x007AFF, .black: 0x1C1C1E]
+        for preset in PaletteColor.allCases {
+            #expect(preset.hex == hexes[preset])
+            #expect(StyleColor(preset) == StyleColor(hex: preset.hex))
+            #expect(PaletteColor(preset.styleColor) == preset)
+        }
+        #expect(StyleColor.red == PaletteColor.red.styleColor)
+        #expect(PaletteColor(StyleColor(hex: 0x123456)) == nil)
+    }
+
+    @Test func styleColorClampsAndIsSRGB() {
+        let c = StyleColor(red: 1.2, green: -0.1, blue: 0.5)
+        #expect(c.red == 1 && c.green == 0 && c.blue == 0.5)
+        #expect(c.cgColor.colorSpace?.name == CGColorSpace.sRGB)
+        #expect(c.cgColor.components == [1, 0, 0.5, 1])
+        #expect(StyleColor(red: .nan, green: 0, blue: 0).red == 0)
+    }
 }

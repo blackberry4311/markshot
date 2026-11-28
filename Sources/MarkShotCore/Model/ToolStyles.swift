@@ -10,7 +10,7 @@ public struct ToolStyles: Equatable, Sendable {
         tool == .highlight ? highlight : shared
     }
 
-    public mutating func setColor(_ c: PaletteColor, for tool: Tool) {
+    public mutating func setColor(_ c: StyleColor, for tool: Tool) {
         if tool == .highlight { highlight.color = c } else { shared.color = c }
     }
 

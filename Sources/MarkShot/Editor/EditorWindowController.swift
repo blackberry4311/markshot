@@ -52,6 +52,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
                                          onCopy: { [weak self] scale in self?.copyImage(scale) },
                                          onSave: { [weak self] in self?.saveImage() },
                                          onShare: { [weak self] view, rect in self?.shareImage(from: view, rect: rect) },
+                                         onCustomColor: { [weak self] in self?.showColorPanel() },
                                          onDelete: isCapture ? { [weak self] in self?.deleteScreenshot() } : nil,
                                          onAction: { [weak self] in self?.focusEditor() })
 
@@ -191,11 +192,32 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         canvas.cancelGesture()
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        ColorPanelController.shared.editorBecameKey(self)
+    }
+
     func windowWillClose(_ notification: Notification) {
+        ColorPanelController.shared.editorWillClose(self)
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification,
                                                   object: scrollView.contentView)
         deleteCaptureFile()
         onClose?(self)
+    }
+
+    // MARK: - Custom colour
+
+    /// The toolbar's custom swatch: applies the last custom colour (if any) like a swatch, then opens the macOS
+    /// colour panel on the colour now shown, working for this editor.
+    func showColorPanel() {
+        if let last = CustomColor.shared.last { state.setColor(last) }
+        ColorPanelController.shared.show(for: self, color: state.displayedStyle.color)
+    }
+
+    /// A pick in the colour panel: remembered as the custom colour and applied like a swatch (recolours the
+    /// selection as one undo step, sets the colour for new annotations of its tool).
+    func applyPanelColor(_ color: StyleColor) {
+        CustomColor.shared.last = color
+        state.setColor(color)
     }
 
     /// Delete Screenshot (toolbar trash button, File menu, ⌘⌫): throws a capture away at once, with no prompt

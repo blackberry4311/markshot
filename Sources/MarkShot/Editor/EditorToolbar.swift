@@ -10,6 +10,8 @@ struct EditorToolbar: View {
     var onSave: (() -> Void)?
     /// Gets the Share button's view and its bounds, to anchor the share picker.
     var onShare: ((NSView, NSRect) -> Void)?
+    /// The custom swatch: applies the last custom colour and opens the macOS colour panel.
+    var onCustomColor: (() -> Void)?
     /// Delete Screenshot; nil hides the button (editors of opened images, whose file is the user's).
     var onDelete: (() -> Void)?
     /// Runs after every toolbar action; the editor window uses it to hand keyboard focus back to the
@@ -26,8 +28,15 @@ struct EditorToolbar: View {
             Divider().frame(height: 20)
             HStack(spacing: 4) {
                 ForEach(PaletteColor.allCases, id: \.self) { color in
-                    SwatchButton(color: color, isSelected: state.displayedStyle.color == color) { perform { state.setColor(color) } }
+                    SwatchButton(color: color, isSelected: state.displayedStyle.color == color.styleColor) {
+                        perform { state.setColor(color.styleColor) }
+                    }
                 }
+                CustomSwatchButton(color: CustomColor.shared.last,
+                                   isSelected: PaletteColor(state.displayedStyle.color) == nil) {
+                    perform { onCustomColor?() }
+                }
+                .disabled(onCustomColor == nil)
             }
             Divider().frame(height: 20)
             HStack(spacing: 2) {
@@ -141,6 +150,30 @@ private struct SwatchButton: View {
         }
         .buttonStyle(.plain)
         .help(color.title)
+    }
+}
+
+/// A rainbow ring, filled with the last custom colour once there is one.
+private struct CustomSwatchButton: View {
+    let color: StyleColor?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().strokeBorder(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red],
+                                                      center: .center), lineWidth: 3)
+                if let color { Circle().fill(Color(cgColor: color.cgColor)).padding(4) }
+            }
+            .frame(width: 16, height: 16)
+            .padding(3)
+            .overlay(Circle().strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Custom Colour…")
+        .accessibilityLabel("Custom Colour")
     }
 }
 

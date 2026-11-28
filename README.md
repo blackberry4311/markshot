@@ -102,6 +102,7 @@ The **Share** button in the editor toolbar (after Save) opens the standard macOS
 - Hold **Shift** to make squares and circles, or to snap lines and arrows to 45°.
 - The pen draws freehand; each stroke is one shape you can select, move, recolour or delete.
 - The highlighter has its own colour, yellow by default. All other tools share one colour.
+- Colours: six one-click swatches (red, orange, yellow, green, blue, black), then a rainbow **custom** swatch. Clicking it opens the macOS colour panel (wheel, sliders, hex, your saved colours, and an eyedropper to match a colour already in the screenshot); each pick recolours the selection, or sets the colour for the next shape, as one undo step. The custom swatch then shows your last custom colour, kept across editors and launches, so one click reuses it. The panel works for the editor you're in and closes with it.
 
 ### Editor shortcuts
 
@@ -143,7 +144,7 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.10). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.11). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
@@ -160,7 +161,8 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
 - [ ] **Recover a discarded capture.** With auto-save off, an ignored thumbnail is thrown away, and Delete (⌘⌫, one key away from ⌫) throws an editor's capture away with its annotations; a short "Undo" (or a recent-captures list in the menu bar) would make both safe.
 - [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–185 for v0.6–v0.10 and the ⌘Q change have not been checked by hand yet).
+- [ ] **Readable text on light custom colours.** Callout and step numbers are always white, which is hard to read on a very light custom colour; switch to black text above a brightness threshold.
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–196 for v0.6–v0.11 and the ⌘Q change have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -173,3 +175,4 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Free draw (pen) tool, key P: smooth freehand strokes in the shared colour and width, each one selectable, movable and undoable; a click leaves a dot (v0.9).
 - [x] Exact capture time in file names: the moment of the shot, not the moment MarkShot got the file; the editor's Save… also proposes it (v0.10).
 - [x] Delete button in the editor (trash, ⌘⌫, File ▸ Delete Screenshot): throws a capture away without asking or saving (v0.10).
+- [x] Any colour: a custom swatch opens the macOS colour panel (wheel, hex, eyedropper), and remembers the last custom colour (v0.11).
