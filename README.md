@@ -162,7 +162,7 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Recover a discarded capture.** With auto-save off, an ignored thumbnail is thrown away, and Delete (⌘⌫, one key away from ⌫) throws an editor's capture away with its annotations; a short "Undo" (or a recent-captures list in the menu bar) would make both safe.
 - [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
 - [ ] **Readable text on light custom colours.** Callout and step numbers are always white, which is hard to read on a very light custom colour; switch to black text above a brightness threshold.
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–199 for v0.6–v0.11 and the ⌘Q change have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–199 for v0.6–v0.11.1 and the ⌘Q change have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -176,3 +176,4 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Exact capture time in file names: the moment of the shot, not the moment MarkShot got the file; the editor's Save… also proposes it (v0.10).
 - [x] Delete button in the editor (trash, ⌘⌫, File ▸ Delete Screenshot): throws a capture away without asking or saving (v0.10).
 - [x] Any colour: a custom swatch opens the macOS colour panel (wheel, hex, eyedropper), and remembers the last custom colour (v0.11).
+- [x] The colour panel opens right under the custom swatch (above it near the bottom of the screen), always on screen (v0.11.1).
