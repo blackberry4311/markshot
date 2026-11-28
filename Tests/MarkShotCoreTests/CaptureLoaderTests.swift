@@ -32,6 +32,13 @@ private final class WritingRunner: ProcessRunning, @unchecked Sendable {
     }
 }
 
+/// Hands out `times` in order, then repeats the last one.
+private final class Clock: @unchecked Sendable {
+    private var times: [Date]
+    init(times: [Date]) { self.times = times }
+    func next() -> Date { times.count > 1 ? times.removeFirst() : times[0] }
+}
+
 @Suite struct CaptureLoaderTests {
     private func makeTempDir() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -62,7 +69,7 @@ private final class WritingRunner: ProcessRunning, @unchecked Sendable {
         let result = try #require(try await CaptureLoader.captureAndLoad(
             .region, capturer: capturer, fallbackScale: 1,
             isCapture: { TempCaptures.isCapture($0, in: dir) },
-            now: { Date(timeIntervalSince1970: 1_800_000_009) }))
+            now: Clock(times: [shot.addingTimeInterval(-5), shot.addingTimeInterval(1)]).next))
 
         #expect(abs(result.capturedAt.timeIntervalSince(shot)) < 1)
     }
@@ -70,7 +77,23 @@ private final class WritingRunner: ProcessRunning, @unchecked Sendable {
     @Test func captureTimeFallsBackToNow() {
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(CaptureLoader.captureTime(of: missing, now: { now }) == now)
+        #expect(CaptureLoader.captureTime(of: missing, start: now.addingTimeInterval(-3), now: now) == now)
+    }
+
+    @Test func captureTimeOutsideTheCaptureIsNotTrusted() throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("shot.png")
+        try Data("x".utf8).write(to: url)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let start = now.addingTimeInterval(-3)
+        for created in [start.addingTimeInterval(-60), now.addingTimeInterval(60)] {
+            try FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path)
+            #expect(CaptureLoader.captureTime(of: URL(fileURLWithPath: url.path), start: start, now: now) == now)
+        }
+        let inside = start.addingTimeInterval(-0.5)
+        try FileManager.default.setAttributes([.creationDate: inside], ofItemAtPath: url.path)
+        let got = CaptureLoader.captureTime(of: URL(fileURLWithPath: url.path), start: start, now: now)
+        #expect(abs(got.timeIntervalSince(inside)) < 0.01)
     }
 
     @Test func unreadableCaptureIsDeleted() async throws {

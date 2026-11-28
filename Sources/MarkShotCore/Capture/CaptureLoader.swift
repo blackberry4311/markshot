@@ -14,19 +14,23 @@ public enum CaptureLoader {
         isCapture: (URL) -> Bool = { TempCaptures.isCapture($0) },
         now: () -> Date = Date.init
     ) async throws -> (url: URL, image: CGImage, scale: CGFloat, capturedAt: Date)? {
+        let start = now()
         guard let url = try await capturer.capture(mode) else { return nil }  // cancelled
         do {
             let loaded = try ImageLoader.load(url, fallbackScale: fallbackScale)
-            return (url, loaded.image, loaded.scale, captureTime(of: url, now: now))
+            return (url, loaded.image, loaded.scale, captureTime(of: url, start: start, now: now()))
         } catch {
             if isCapture(url) { try? FileManager.default.removeItem(at: url) }
             throw error
         }
     }
 
-    /// When the shot was taken: the creation date of the file `screencapture` wrote (it writes at the moment of
-    /// the shot, which for Region and Window can be a second before it returns), else `now()`.
-    public static func captureTime(of url: URL, now: () -> Date = Date.init) -> Date {
-        (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? now()
+    /// When the shot was taken: the creation date of the file `screencapture` wrote (it creates it at the
+    /// moment of the shot, after any interactive selection, which can be a second before it returns), else
+    /// `now`. A creation date outside `start - 1 s … now` (an odd volume, a clock jump) is not trusted.
+    public static func captureTime(of url: URL, start: Date, now: Date) -> Date {
+        guard let created = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate,
+              created >= start.addingTimeInterval(-1), created <= now else { return now }
+        return created
     }
 }

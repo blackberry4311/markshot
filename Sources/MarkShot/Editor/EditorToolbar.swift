@@ -53,7 +53,8 @@ struct EditorToolbar: View {
                 .help("Save as PNG (⌘S)")
             ShareButton(isEnabled: onShare != nil) { view in perform { onShare?(view, view.bounds) } }
             if let onDelete {
-                Button { perform { onDelete() } } label: { Label("Delete Screenshot", systemImage: "trash") }
+                // Not through `perform`: the window is closed by then, so there is no focus to hand back.
+                Button { onDelete() } label: { Label("Delete Screenshot", systemImage: "trash") }
                     .labelStyle(.iconOnly)
                     .help("Delete screenshot (⌘⌫)")
             }

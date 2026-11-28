@@ -262,7 +262,7 @@ Use a Retina display, plus a 1× display where noted.
 178. Add a text annotation and, while typing, press ⌘⌫: the text before the cursor on that line is deleted and the editor stays open. Click away to finish the text, then ⌘⌫ deletes the screenshot.
 179. Press ⌘S on a capture and, with the Save panel open, press ⌘⌫ in its name field: it edits the name (the screenshot isn't deleted), and File ▸ Delete Screenshot is greyed out while the panel is open. The trash button does nothing while the panel is open.
 180. Press ⌘⌫ during a pen or arrow drag (mouse still down): the editor closes cleanly, with no stray shape or error.
-181. Exact time: start a Region capture with a clock showing seconds on screen, drag slowly for a few seconds and release on a known second. With auto-save on, close the editor: the file name's time is the second you released, not later. The same for Window (the click) and Full Screen.
+181. Exact time: start a Region capture with a clock showing seconds on screen, drag slowly for a few seconds and release on a known second. With auto-save on, close the editor: the file name's time is the second you released (or at most one second later, if the shot fell at the end of a second), not the time you closed the editor. The same for Window (the click) and Full Screen.
 182. With the floating thumbnail on, capture and let it time out with auto-save on, and drag another one into Finder: both names carry the moment of the shot (not 5 seconds later, not the drop time).
 183. Editor ⌘S on a capture: the Save panel proposes `Screenshot <capture time>.png` even if you wait a minute before pressing ⌘S. On an opened image it proposes the current time.
 184. Editor Share and thumbnail Share…/Save…: the file is named for the moment of the shot.
