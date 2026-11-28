@@ -215,7 +215,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
 
     /// A pick in the colour panel: remembered as the custom colour and applied like a swatch (recolours the
     /// selection as one undo step, sets the colour for new annotations of its tool).
+    /// Ignored while a sheet is attached (Save panel, close prompt), like every other editor action.
     func applyPanelColor(_ color: StyleColor) {
+        guard window?.attachedSheet == nil else { return }
         CustomColor.shared.last = color
         state.setColor(color)
     }

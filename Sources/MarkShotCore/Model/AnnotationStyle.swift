@@ -23,6 +23,13 @@ public struct StyleColor: Hashable, Sendable {
 
     public init(_ preset: PaletteColor) { self = preset.styleColor }
 
+    /// The nearest colour with 8-bit components (what a hex value can name). Colours from a colour picker go
+    /// through this, so typing a preset's hex gives exactly that preset.
+    public var roundedTo8Bit: StyleColor {
+        StyleColor(red: (red * 255).rounded() / 255, green: (green * 255).rounded() / 255,
+                   blue: (blue * 255).rounded() / 255)
+    }
+
     public var cgColor: CGColor {
         CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [red, green, blue, 1])!
     }

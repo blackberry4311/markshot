@@ -271,13 +271,14 @@ Use a Retina display, plus a 1× display where noted.
 ## v0.11
 
 186. Open the editor: after the six colour swatches there is a rainbow ring (tooltip "Custom Colour…"). On first use it is empty inside.
-187. With nothing selected and the Arrow tool, click the rainbow swatch: the macOS colour panel opens beside the editor, with no opacity slider. Pick a colour on the wheel: when you release, the rainbow swatch fills with it and is selected (no preset swatch is), and the next arrow you draw uses it. Rectangle, Text and Pen use it too; Highlight keeps its own colour.
+187. With nothing selected and the Arrow tool, click the rainbow swatch: the macOS colour panel opens (where it was last), with no opacity slider. Pick a colour on the wheel: when you release, the rainbow swatch fills with it and is selected (no preset swatch is), and the next arrow you draw uses it. Rectangle, Text and Pen use it too; Highlight keeps its own colour.
 188. Select an existing shape, then pick a colour in the panel: the shape changes on release. Dragging around the wheel and releasing once is one ⌘Z step ("Undo Change Color"), not many.
-189. Type a hex value (e.g. 7A3EF0) in the panel's sliders view: the selected shape takes exactly that colour. Copy it and paste into Preview, and save with ⌘S: the pixels match the editor (check with Digital Color Meter, set to sRGB).
+189. In the panel's sliders view, set the profile pop-up to sRGB and type a hex value (e.g. 7A3EF0): the selected shape takes exactly that colour. Type FF3B30: the Red preset swatch shows selected. Copy it and paste into Preview, and save with ⌘S: the pixels match the editor (check with Digital Color Meter, set to sRGB).
 190. Use the panel's eyedropper on a colour in the screenshot: the selected shape takes that colour.
 191. Click a preset swatch (e.g. Blue): the shape turns blue and the preset is selected; the rainbow swatch still shows the last custom colour. Click the rainbow swatch again: the shape goes back to that custom colour, as one undo step.
 192. While typing in a text annotation, pick a colour in the panel: the whole text changes colour, the edit stays open, and you can keep typing after clicking back into the text.
 193. Open two editors, open the panel from the first, then click into the second and pick a colour: it applies to the second only.
 194. Close the editor the panel works for: the panel closes too. Quit and relaunch MarkShot: the rainbow swatch still shows the last custom colour.
 195. Pick a colour from the panel's Display P3 or a very saturated "Crayons"/catalogue colour: the shape gets the nearest sRGB colour, with no error.
-196. A highlighter in a custom colour still multiplies over the image with the same transparency; a callout in a custom colour has white text.
+196. Press ⌘S to open the Save panel, then pick a colour in the colour panel (or use its eyedropper): nothing changes behind the sheet and no undo step is added. Cancel the Save panel: picks apply again.
+197. A highlighter in a custom colour still multiplies over the image with the same transparency; a callout in a custom colour has white text.

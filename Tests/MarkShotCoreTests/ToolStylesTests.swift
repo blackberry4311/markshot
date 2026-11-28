@@ -71,6 +71,13 @@ import Testing
         #expect(PaletteColor(StyleColor(hex: 0x123456)) == nil)
     }
 
+    @Test func roundingTo8BitFindsThePreset() {
+        let nearRed = StyleColor(red: 1 - 1e-9, green: 59.0 / 255 + 1e-7, blue: 48.0 / 255 - 1e-7)
+        #expect(PaletteColor(nearRed) == nil)
+        #expect(PaletteColor(nearRed.roundedTo8Bit) == .red)
+        #expect(StyleColor(hex: 0x7A3EF0).roundedTo8Bit == StyleColor(hex: 0x7A3EF0))
+    }
+
     @Test func styleColorClampsAndIsSRGB() {
         let c = StyleColor(red: 1.2, green: -0.1, blue: 0.5)
         #expect(c.red == 1 && c.green == 0 && c.blue == 0.5)

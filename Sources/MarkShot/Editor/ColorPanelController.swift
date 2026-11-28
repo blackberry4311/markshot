@@ -25,11 +25,11 @@ final class CustomColor {
 }
 
 extension StyleColor {
-    /// Any `NSColor` (Display P3, grey, catalogue…) converted to sRGB; out-of-gamut components are clamped.
-    /// Nil for a colour that has no RGB form (a pattern).
+    /// Any `NSColor` (Display P3, grey, catalogue…) converted to sRGB, clamped, and rounded to 8 bits (so a
+    /// typed hex, or a preset's, comes back exactly). Nil for a colour that has no RGB form (a pattern).
     init?(_ color: NSColor) {
         guard let srgb = color.usingColorSpace(.sRGB) else { return nil }
-        self.init(red: srgb.redComponent, green: srgb.greenComponent, blue: srgb.blueComponent)
+        self = StyleColor(red: srgb.redComponent, green: srgb.greenComponent, blue: srgb.blueComponent).roundedTo8Bit
     }
 }
 
@@ -43,6 +43,9 @@ final class ColorPanelController: NSObject {
     private weak var editor: EditorWindowController?
     /// True while the panel's colour is being set from code, so that never counts as a pick.
     private var isSettingColor = false
+    /// The colour last set from code, until the next action: an action for it that arrives late (after
+    /// `isSettingColor` is reset) is not a pick either.
+    private var colorSetFromCode: StyleColor?
 
     private override init() { super.init() }
 
@@ -56,6 +59,7 @@ final class ColorPanelController: NSObject {
         isSettingColor = true
         panel.color = NSColor(cgColor: color.cgColor) ?? .red
         isSettingColor = false
+        colorSetFromCode = StyleColor(panel.color)
         panel.orderFront(nil)
     }
 
@@ -73,7 +77,10 @@ final class ColorPanelController: NSObject {
     }
 
     @objc private func colorChanged(_ panel: NSColorPanel) {
-        guard !isSettingColor, let editor, let color = StyleColor(panel.color) else { return }
+        guard !isSettingColor, let color = StyleColor(panel.color) else { return }
+        let fromCode = color == colorSetFromCode
+        colorSetFromCode = nil
+        guard !fromCode, let editor else { return }
         editor.applyPanelColor(color)
     }
 }
