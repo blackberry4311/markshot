@@ -10,8 +10,9 @@ struct EditorToolbar: View {
     var onSave: (() -> Void)?
     /// Gets the Share button's view and its bounds, to anchor the share picker.
     var onShare: ((NSView, NSRect) -> Void)?
-    /// The custom swatch: applies the last custom colour and opens the macOS colour panel.
-    var onCustomColor: (() -> Void)?
+    /// The custom swatch: applies the last custom colour and opens the macOS colour panel next to the swatch,
+    /// whose view it gets.
+    var onCustomColor: ((NSView) -> Void)?
     /// Delete Screenshot; nil hides the button (editors of opened images, whose file is the user's).
     var onDelete: (() -> Void)?
     /// Runs after every toolbar action; the editor window uses it to hand keyboard focus back to the
@@ -33,8 +34,8 @@ struct EditorToolbar: View {
                     }
                 }
                 CustomSwatchButton(color: CustomColor.shared.last,
-                                   isSelected: PaletteColor(state.displayedStyle.color) == nil) {
-                    perform { onCustomColor?() }
+                                   isSelected: PaletteColor(state.displayedStyle.color) == nil) { view in
+                    perform { onCustomColor?(view) }
                 }
                 .disabled(onCustomColor == nil)
             }
@@ -157,10 +158,12 @@ private struct SwatchButton: View {
 private struct CustomSwatchButton: View {
     let color: StyleColor?
     let isSelected: Bool
-    let action: () -> Void
+    /// Gets the swatch's view, so the colour panel can open next to it.
+    let action: (NSView) -> Void
+    @State private var anchor = AnchorBox()
 
     var body: some View {
-        Button(action: action) {
+        Button { if let view = anchor.view { action(view) } } label: {
             ZStack {
                 Circle().strokeBorder(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red],
                                                       center: .center), lineWidth: 3)
@@ -172,6 +175,7 @@ private struct CustomSwatchButton: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .background(AnchorView(box: anchor))
         .help("Custom Colour…")
         .accessibilityLabel("Custom Colour")
     }

@@ -49,7 +49,10 @@ final class ColorPanelController: NSObject {
 
     private override init() { super.init() }
 
-    func show(for editor: EditorWindowController, color: StyleColor) {
+    /// Opens the panel for `editor`. A panel that isn't showing yet opens next to `anchor` (the custom swatch),
+    /// centred under it, or above it when there's no room below (`PanelPlacement`); one already open stays
+    /// where the user put it.
+    func show(for editor: EditorWindowController, color: StyleColor, anchor: NSView?) {
         self.editor = editor
         let panel = NSColorPanel.shared
         panel.showsAlpha = false
@@ -60,7 +63,15 @@ final class ColorPanelController: NSObject {
         panel.color = NSColor(cgColor: color.cgColor) ?? .red
         isSettingColor = false
         colorSetFromCode = StyleColor(panel.color)
+        if !panel.isVisible, let anchor { place(panel, by: anchor) }
         panel.orderFront(nil)
+    }
+
+    private func place(_ panel: NSPanel, by anchor: NSView) {
+        guard let window = anchor.window, let screen = window.screen ?? NSScreen.main else { return }
+        let rect = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        panel.setFrameOrigin(PanelPlacement.origin(panelSize: panel.frame.size, anchor: rect,
+                                                   visibleFrame: screen.visibleFrame))
     }
 
     /// While the panel is open, picks go to the editor the user is working in.

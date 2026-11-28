@@ -52,7 +52,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
                                          onCopy: { [weak self] scale in self?.copyImage(scale) },
                                          onSave: { [weak self] in self?.saveImage() },
                                          onShare: { [weak self] view, rect in self?.shareImage(from: view, rect: rect) },
-                                         onCustomColor: { [weak self] in self?.showColorPanel() },
+                                         onCustomColor: { [weak self] view in self?.showColorPanel(from: view) },
                                          onDelete: isCapture ? { [weak self] in self?.deleteScreenshot() } : nil,
                                          onAction: { [weak self] in self?.focusEditor() })
 
@@ -207,10 +207,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
     // MARK: - Custom colour
 
     /// The toolbar's custom swatch: applies the last custom colour (if any) like a swatch, then opens the macOS
-    /// colour panel on the colour now shown, working for this editor.
-    func showColorPanel() {
+    /// colour panel on the colour now shown, working for this editor, next to `view` (the swatch).
+    func showColorPanel(from view: NSView) {
         if let last = CustomColor.shared.last { state.setColor(last) }
-        ColorPanelController.shared.show(for: self, color: state.displayedStyle.color)
+        ColorPanelController.shared.show(for: self, color: state.displayedStyle.color, anchor: view)
     }
 
     /// A pick in the colour panel: remembered as the custom colour and applied like a swatch (recolours the

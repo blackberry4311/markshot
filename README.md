@@ -102,7 +102,7 @@ The **Share** button in the editor toolbar (after Save) opens the standard macOS
 - Hold **Shift** to make squares and circles, or to snap lines and arrows to 45°.
 - The pen draws freehand; each stroke is one shape you can select, move, recolour or delete.
 - The highlighter has its own colour, yellow by default. All other tools share one colour.
-- Colours: six one-click swatches (red, orange, yellow, green, blue, black), then a rainbow **custom** swatch. Clicking it opens the macOS colour panel (wheel, sliders, hex, your saved colours, and an eyedropper to match a colour already in the screenshot); each pick recolours the selection, or sets the colour for the next shape, as one undo step. The custom swatch then shows your last custom colour, kept across editors and launches, so one click reuses it. The panel works for the editor you're in and closes with it.
+- Colours: six one-click swatches (red, orange, yellow, green, blue, black), then a rainbow **custom** swatch. Clicking it opens the macOS colour panel right under the swatch (wheel, sliders, hex, your saved colours, and an eyedropper to match a colour already in the screenshot); each pick recolours the selection, or sets the colour for the next shape, as one undo step. The custom swatch then shows your last custom colour, kept across editors and launches, so one click reuses it. The panel works for the editor you're in and closes with it.
 
 ### Editor shortcuts
 
@@ -162,7 +162,7 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Recover a discarded capture.** With auto-save off, an ignored thumbnail is thrown away, and Delete (⌘⌫, one key away from ⌫) throws an editor's capture away with its annotations; a short "Undo" (or a recent-captures list in the menu bar) would make both safe.
 - [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
 - [ ] **Readable text on light custom colours.** Callout and step numbers are always white, which is hard to read on a very light custom colour; switch to black text above a brightness threshold.
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–197 for v0.6–v0.11 and the ⌘Q change have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–199 for v0.6–v0.11 and the ⌘Q change have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
