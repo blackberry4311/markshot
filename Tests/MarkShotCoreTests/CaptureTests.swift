@@ -41,6 +41,25 @@ private func makeTempDir() throws -> URL {
     @Test func windowArgs() { #expect(CaptureMode.window.arguments(output: out) == ["-i", "-w", "-o", "/tmp/x.png"]) }
     @Test func fullScreenArgs() { #expect(CaptureMode.fullScreen.arguments(output: out) == ["-m", "/tmp/x.png"]) }
 
+    @Test func fullScreenOnADisplay() {
+        #expect(CaptureMode.fullScreen.arguments(output: out, display: 2) == ["-D", "2", "/tmp/x.png"])
+        #expect(CaptureMode.fullScreen.arguments(output: out, display: 0) == ["-m", "/tmp/x.png"])
+        #expect(CaptureMode.region.arguments(output: out, display: 2) == ["-i", "-s", "/tmp/x.png"])
+    }
+
+    @Test func displayIndexFollowsTheActiveList() {
+        #expect(ScreencaptureDisplay.index(of: 7, activeDisplays: [3, 7, 9]) == 2)
+        #expect(ScreencaptureDisplay.index(of: 3, activeDisplays: [3, 7, 9]) == 1)
+        #expect(ScreencaptureDisplay.index(of: 4, activeDisplays: [3, 7, 9]) == nil)
+    }
+
+    @Test func capturerPassesTheDisplay() async throws {
+        let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let runner = FakeRunner(exitCode: 0, writesFile: true)
+        _ = try await ScreenCapturer(runner: runner, directory: dir).capture(.fullScreen, display: 2)
+        #expect(Array(runner.calls[0].1.prefix(2)) == ["-D", "2"])
+    }
+
     @Test func usesSystemScreencapture() async throws {
         let dir = try makeTempDir(); defer { try? FileManager.default.removeItem(at: dir) }
         let runner = FakeRunner(exitCode: 0, writesFile: true)

@@ -10,12 +10,12 @@ public enum CaptureLoader {
     /// The default `isCapture` assumes the capturer writes to the default temp directory; a capturer with a
     /// custom directory keeps its unreadable files (the safe direction).
     public static func captureAndLoad(
-        _ mode: CaptureMode, capturer: ScreenCapturer, fallbackScale: CGFloat,
+        _ mode: CaptureMode, display: Int? = nil, capturer: ScreenCapturer, fallbackScale: CGFloat,
         isCapture: (URL) -> Bool = { TempCaptures.isCapture($0) },
         now: () -> Date = Date.init
     ) async throws -> (url: URL, image: CGImage, scale: CGFloat, capturedAt: Date)? {
         let start = now()
-        guard let url = try await capturer.capture(mode) else { return nil }  // cancelled
+        guard let url = try await capturer.capture(mode, display: display) else { return nil }  // cancelled
         do {
             let loaded = try ImageLoader.load(url, fallbackScale: fallbackScale)
             return (url, loaded.image, loaded.scale, captureTime(of: url, start: start, now: now()))

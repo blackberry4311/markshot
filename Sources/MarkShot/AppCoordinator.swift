@@ -23,13 +23,15 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
     func capture(_ mode: CaptureMode) {
         guard !isCapturing, ScreenRecordingPermission.ensure() else { return }
         isCapturing = true
+        // Full Screen captures the display under the mouse when the capture starts.
+        let display = mode == .fullScreen ? Self.screencaptureIndexUnderMouse() : nil
         Task {
             defer { isCapturing = false }
             do {
                 let fallbackScale = NSScreen.main?.backingScaleFactor ?? 2
                 // CaptureLoader deletes the file itself if it can't be loaded.
                 guard let capture = try await CaptureLoader.captureAndLoad(
-                    mode, capturer: capturer, fallbackScale: fallbackScale) else { return }  // cancelled
+                    mode, display: display, capturer: capturer, fallbackScale: fallbackScale) else { return }  // cancelled
                 if SettingsKeys.showsFloatingThumbnail {
                     // The thumbnail owns the temporary file until it is opened, saved or discarded.
                     ThumbnailController.shared.show(image: capture.image, scale: capture.scale,
@@ -43,6 +45,16 @@ final class AppCoordinator: NSObject, OpenImageResponder, SettingsResponder, Clo
                 showError(error, otherwise: Self.captureFailedTitle)
             }
         }
+    }
+
+    /// The `screencapture -D` number of the display under the mouse, or nil (main display) if it can't be found.
+    private static func screencaptureIndexUnderMouse() -> Int? {
+        guard let id = NSScreen.underMouse?.displayID else { return nil }
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return nil }
+        return ScreencaptureDisplay.index(of: id, activeDisplays: Array(ids.prefix(Int(count))))
     }
 
     /// File ▸ Open Image… (and ⌘O). The menu item targets the coordinator explicitly (see `menuItem`), so it does

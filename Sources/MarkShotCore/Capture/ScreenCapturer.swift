@@ -38,11 +38,11 @@ public struct ScreenCapturer: Sendable {
         self.directory = directory
     }
 
-    /// Returns the captured PNG, or nil if the user cancelled.
-    public func capture(_ mode: CaptureMode) async throws -> URL? {
+    /// Returns the captured PNG, or nil if the user cancelled. `display`: see `CaptureMode.arguments`.
+    public func capture(_ mode: CaptureMode, display: Int? = nil) async throws -> URL? {
         let output = directory.appendingPathComponent("\(TempCaptures.prefix)\(UUID().uuidString).png")
         let code = try await runner.run(URL(fileURLWithPath: "/usr/sbin/screencapture"),
-                                        mode.arguments(output: output))
+                                        mode.arguments(output: output, display: display))
         if FileManager.default.fileExists(atPath: output.path) { return output }
         if code == 0 || code == 1 { return nil }
         throw CaptureError.failed(exitCode: code)
