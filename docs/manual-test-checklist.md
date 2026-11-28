@@ -301,3 +301,11 @@ Use a Retina display, plus a 1× display where noted.
 208. Choose a folder on a USB drive, eject it, come back to Settings: a warning says it isn't available and saving goes to the macOS folder; auto-save writes there. Plug it back in and return to Settings: the warning is gone.
 209. Save to → macOS Screenshot Folder: saving goes back to the macOS folder; quit and relaunch: the choice is kept either way.
 210. Choose a folder MarkShot may not write to (e.g. a read-only one): auto-save fails with the usual sheet naming that folder. Choose a folder inside Documents and deny the Files and Folders prompt: Settings does not call it unavailable, and auto-save fails with the sheet that points to Privacy & Security → Files and Folders.
+
+## v0.12.1
+
+211. Draw about 10 big scribbles with the pen across a full-screen Retina capture, then draw another one, and drag a rectangle and an arrow: the new shape follows the mouse smoothly (no visible lag), unlike before.
+212. Move and resize a shape that sits under other shapes (e.g. a rectangle drawn first, under a highlight and an arrow): while dragging it stays under them, exactly as after you let go; its shadow looks the same during and after the drag.
+213. Drag with the zoom at Fit, at 100% and at 200% (scrolled), and on a non-Retina display: no blur, shift or colour change of the rest of the image when the drag starts or ends. On a Display P3 screenshot the colours don't change while dragging.
+214. Draw and move a pixelate region, and drag the crop tool over a busy image: everything still looks right (pixelate drags keep the old full redraw).
+215. Start a drag and press ⌘+ (or scroll with the trackpad) while holding the mouse: the view updates correctly; release: the shape lands where shown.

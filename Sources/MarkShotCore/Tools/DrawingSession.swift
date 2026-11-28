@@ -5,7 +5,7 @@ import Foundation
 public struct DrawingSession {
     public static let minimumDragSize: CGFloat = 4
 
-    private let tool: Tool
+    public let tool: Tool
     private let style: AnnotationStyle
     private let start: CGPoint
     private let imageSize: CGSize

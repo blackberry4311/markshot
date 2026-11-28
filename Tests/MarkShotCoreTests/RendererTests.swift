@@ -288,6 +288,72 @@ import Testing
         #expect(mismatch == 0)
     }
 
+    // MARK: - Drag snapshot (must not change a single pixel)
+
+    @Test(arguments: [CGFloat(1), 2])
+    func snapshotPlusLiveMatchesFullRedraw(scale: CGFloat) throws {
+        let doc = mixedDocument(scale: scale)
+        func pixels(_ draw: (CGContext) -> Void) -> [[TestImage.RGBA]] {
+            let ctx = AnnotationRenderer.makeContext(size: doc.imageSize)
+            draw(ctx)
+            return TestImage.pixels(ctx.makeImage()!)
+        }
+        for edited in doc.annotations {
+            if case .pixelate = edited.kind { continue }
+            let moved = edited.moved(by: CGVector(dx: 7 * scale, dy: -5 * scale))
+            var expectedDoc = doc
+            expectedDoc.update(moved)
+            let expected = pixels { AnnotationRenderer.draw(expectedDoc, in: $0) }
+            let plan = try #require(GestureLayers.plan(annotations: doc.annotations, editedID: edited.id,
+                                                       previewIsPixelate: false))
+            let layered = pixels { ctx in
+                AnnotationRenderer.draw(doc, in: ctx, excluding: plan.snapshotExcluding)
+                let above = plan.liveAbove.compactMap { doc.annotation(id: $0) }
+                AnnotationRenderer.drawAnnotations([moved] + above, scale: doc.scale, in: ctx)
+            }
+            var mismatch = 0
+            for y in expected.indices { for x in expected[y].indices where expected[y][x] != layered[y][x] { mismatch += 1 } }
+            #expect(mismatch == 0, "\(edited.kind)")
+        }
+    }
+
+    @Test func snapshotPlusNewShapeMatchesFullRedraw() throws {
+        let doc = mixedDocument(scale: 1)
+        let new = Annotation(kind: .stroke(points: [CGPoint(x: 5, y: 5), CGPoint(x: 100, y: 150), CGPoint(x: 190, y: 20)]),
+                             style: style(.yellow, .thick))
+        var expectedDoc = doc
+        expectedDoc.add(new)
+        let full = AnnotationRenderer.makeContext(size: doc.imageSize)
+        AnnotationRenderer.draw(expectedDoc, in: full)
+        let plan = try #require(GestureLayers.plan(annotations: doc.annotations, editedID: nil, previewIsPixelate: false))
+        let layered = AnnotationRenderer.makeContext(size: doc.imageSize)
+        AnnotationRenderer.draw(doc, in: layered, excluding: plan.snapshotExcluding)
+        AnnotationRenderer.drawAnnotations([new], scale: 1, in: layered)
+        let expected = TestImage.pixels(full.makeImage()!), got = TestImage.pixels(layered.makeImage()!)
+        var mismatch = 0
+        for y in expected.indices { for x in expected[y].indices where expected[y][x] != got[y][x] { mismatch += 1 } }
+        #expect(mismatch == 0)
+    }
+
+    @Test func gesturePlanRules() {
+        let doc = mixedDocument(scale: 1)
+        let ids = doc.annotations.map(\.id)
+        // Drawing or cropping: everything in the snapshot.
+        #expect(GestureLayers.plan(annotations: doc.annotations, editedID: nil, previewIsPixelate: false)
+                == GestureLayers.Plan(snapshotExcluding: [], liveAbove: []))
+        // Drawing a pixelate region, or editing one: no snapshot.
+        #expect(GestureLayers.plan(annotations: doc.annotations, editedID: nil, previewIsPixelate: true) == nil)
+        #expect(GestureLayers.plan(annotations: doc.annotations, editedID: ids.last!, previewIsPixelate: false) == nil)
+        #expect(GestureLayers.plan(annotations: doc.annotations, editedID: UUID(), previewIsPixelate: false) == nil)
+        // Editing the highlight (second to last): the pixelate above it stays in the snapshot.
+        let highlight = ids[ids.count - 2]
+        #expect(GestureLayers.plan(annotations: doc.annotations, editedID: highlight, previewIsPixelate: false)
+                == GestureLayers.Plan(snapshotExcluding: [highlight], liveAbove: []))
+        // Editing the first shape: every non-pixelate shape above is live.
+        let first = GestureLayers.plan(annotations: doc.annotations, editedID: ids[0], previewIsPixelate: false)
+        #expect(first?.liveAbove == Array(ids[1..<(ids.count - 1)]))
+    }
+
     // MARK: - Shadow on a Retina backing
 
     /// Index of the darkest row in column `x` between `from` and `to` (inclusive).

@@ -145,7 +145,7 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.12). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.12.1). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
@@ -158,9 +158,8 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
 - [ ] **Recover a discarded capture.** With auto-save off, an ignored thumbnail is thrown away, and Delete (⌘⌫, one key away from ⌫) throws an editor's capture away with its annotations; a short "Undo" (or a recent-captures list in the menu bar) would make both safe.
-- [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
 - [ ] **Readable plain Text on light colours.** Text annotations draw the colour on a white halo, so yellow or a light custom colour nearly vanishes; use a dark halo for light colours (v0.12 fixed callouts and steps only).
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–210 for v0.6–v0.12 and the ⌘Q change have not been checked by hand yet). First item 203: Full Screen on a second display relies on how `screencapture -D` numbers displays, which isn't documented.
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–215 for v0.6–v0.12.1 and the ⌘Q change have not been checked by hand yet). First item 203: Full Screen on a second display relies on how `screencapture -D` numbers displays, which isn't documented.
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -178,3 +177,4 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Readable text on light colours: callout text and step numbers turn dark on light fills (yellow and light custom colours) (v0.12).
 - [x] Full Screen captures the display the mouse is on, not always the main one; the floating thumbnail then shows on the captured screen too (v0.12).
 - [x] Own save folder: **Save to:** in Settings (macOS screenshot folder, or Choose…), used by auto-save, the thumbnail and both Save… panels (v0.12).
+- [x] Faster drawing with many large strokes: during a drag the unchanged annotations are drawn once into a snapshot, so drawing, moving, resizing and cropping stay smooth (about 10× faster with 10 full-image scribbles) (v0.12.1).

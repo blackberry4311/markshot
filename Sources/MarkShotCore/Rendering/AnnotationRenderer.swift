@@ -47,6 +47,17 @@ public enum AnnotationRenderer {
         for a in visible { draw(a, scale: doc.scale, backingScale: backingScale, clipLayer: clipLayers, in: ctx) }
     }
 
+    /// Draws `annotations` in order over whatever `ctx` already holds, exactly as `draw(_:in:)` draws them over
+    /// the base image (same shadows, layers and blending). Pixelate regions are skipped: they belong to the base
+    /// image. Used to draw a drag on top of a snapshot (`GestureLayers`).
+    public static func drawAnnotations(_ annotations: [Annotation], scale: CGFloat, in ctx: CGContext,
+                                       backingScale: CGFloat = 1) {
+        for a in annotations {
+            if case .pixelate = a.kind { continue }
+            draw(a, scale: scale, backingScale: backingScale, clipLayer: true, in: ctx)
+        }
+    }
+
     // MARK: - Per-annotation drawing
 
     private static func draw(_ a: Annotation, scale: CGFloat, backingScale: CGFloat, clipLayer: Bool,
