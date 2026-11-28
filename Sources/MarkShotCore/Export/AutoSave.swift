@@ -29,6 +29,24 @@ public enum ScreenshotLocation {
     }
 }
 
+/// Where MarkShot saves: the folder chosen in Settings, or the macOS screenshot folder.
+public enum SaveLocation {
+    public struct Resolved: Equatable, Sendable {
+        public let url: URL
+        /// A folder was chosen but isn't there (unplugged drive, deleted): `url` is the fallback.
+        public let customMissing: Bool
+    }
+
+    /// `customPath` (nil or empty: none chosen) if it names a directory; otherwise `fallback`, the macOS
+    /// screenshot folder, flagged as `customMissing` when a folder had been chosen.
+    public static func resolve(customPath: String?, fallback: URL, isDirectory: (URL) -> Bool) -> Resolved {
+        guard let customPath, !customPath.isEmpty else { return Resolved(url: fallback, customMissing: false) }
+        let custom = URL(fileURLWithPath: customPath, isDirectory: true)
+        return isDirectory(custom) ? Resolved(url: custom, customMissing: false)
+                                   : Resolved(url: fallback, customMissing: true)
+    }
+}
+
 /// A file name that does not overwrite an existing file.
 public enum UniqueFileName {
     /// `name` itself if free, else ` (2)`, ` (3)`… inserted before the extension.

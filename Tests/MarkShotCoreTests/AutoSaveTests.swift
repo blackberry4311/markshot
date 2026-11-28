@@ -72,4 +72,21 @@ import CoreGraphics
         #expect(url.lastPathComponent == "Screenshot 2026-11-28 at 10.15.32 (3).png")
         #expect(url.deletingLastPathComponent().path == "/shots")
     }
+
+    @Test func saveLocationUsesTheChosenFolder() {
+        let fallback = URL(fileURLWithPath: "/Users/me/Desktop")
+        let chosen = SaveLocation.resolve(customPath: "/Volumes/Shots", fallback: fallback, isDirectory: { _ in true })
+        #expect(chosen == SaveLocation.Resolved(url: URL(fileURLWithPath: "/Volumes/Shots", isDirectory: true),
+                                                customMissing: false))
+    }
+
+    @Test func saveLocationFallsBackWhenMissingOrUnset() {
+        let fallback = URL(fileURLWithPath: "/Users/me/Desktop")
+        let missing = SaveLocation.resolve(customPath: "/Volumes/Gone", fallback: fallback, isDirectory: { _ in false })
+        #expect(missing == SaveLocation.Resolved(url: fallback, customMissing: true))
+        for unset in [nil, ""] as [String?] {
+            #expect(SaveLocation.resolve(customPath: unset, fallback: fallback, isDirectory: { _ in true })
+                    == SaveLocation.Resolved(url: fallback, customMissing: false))
+        }
+    }
 }

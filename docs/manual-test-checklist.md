@@ -287,3 +287,17 @@ Use a Retina display, plus a 1× display where noted.
 
 198. Move the editor so its toolbar is near the bottom of the screen and click the rainbow swatch: the colour panel opens just above the swatch instead, fully on screen. With the editor at the left or right screen edge, the panel is pushed inside the screen. On a second display, it opens on that display.
 199. With the panel open, drag it elsewhere and click the rainbow swatch again: it stays where you put it. Close the panel (or the editor) and click the swatch again: it opens under the swatch again, not where it was last.
+
+## v0.12
+
+200. Draw a callout and a step in each preset colour: yellow ones have dark text/numbers; red, orange, green, blue and black keep white. While typing in a yellow callout the text is dark too, and matches after you finish.
+201. Pick a very light custom colour (e.g. #F0F0F0) for a callout and a step: dark text; a dark custom colour (#303030): white. Changing a selected callout from blue to yellow flips its text colour, and ⌘Z flips it back.
+202. Copy, Save, Share and auto-save a yellow callout and step: the exported image shows the same dark text as the editor.
+203. With two displays, put the mouse on the secondary display and choose Capture Full Screen (menu bar menu and its shortcut): the capture is of the secondary display, at its full resolution, and the thumbnail appears there. With the mouse on the main display: the main display. With one display: unchanged.
+204. Rearrange the displays in System Settings (make the other one main), then repeat 203: still the display under the mouse.
+205. Settings: under "Save screenshots when closing the editor" there is **Save to: macOS Screenshot Folder (<name>)**. Choose… opens a folder picker as a sheet (New Folder works); pick a folder: the menu shows it, and both captions name it.
+206. With auto-save on and a chosen folder, close an editor and let a thumbnail time out: both files land in the chosen folder, not the macOS one. ⇧⌘5 → Options still shows the macOS folder unchanged.
+207. Editor ⌘S and thumbnail Save…: the save panel opens at the chosen folder.
+208. Choose a folder on a USB drive, eject it, come back to Settings: a warning says it isn't available and saving goes to the macOS folder; auto-save writes there. Plug it back in and return to Settings: the warning is gone.
+209. Save to → macOS Screenshot Folder: saving goes back to the macOS folder; quit and relaunch: the choice is kept either way.
+210. Choose a folder MarkShot may not write to (e.g. a read-only one): auto-save fails with the usual sheet naming that folder.

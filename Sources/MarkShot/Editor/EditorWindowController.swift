@@ -304,14 +304,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, @preco
         alert.beginSheetModal(for: window)
     }
 
-    /// Saves a full-resolution PNG through a save sheet (default name, ~/Desktop). Only a save that wrote the
+    /// Saves a full-resolution PNG through a save sheet (default name, opening at the save folder). Only a save that wrote the
     /// file records the export.
     func saveImage() {
         canvas.commitTextEdit()
         guard let window, window.attachedSheet == nil else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.directoryURL = URL.desktopDirectory
+        panel.directoryURL = SaveFolder.current()
         // A capture is named for the moment of the shot; an opened image for now (as auto-save does).
         panel.nameFieldStringValue = Exporter.defaultFileName(for: isCapture ? createdAt : Date())
         panel.beginSheetModal(for: window) { [weak self] response in

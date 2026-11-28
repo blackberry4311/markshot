@@ -1,12 +1,13 @@
 import Foundation
 import MarkShotCore
 
-/// Saves a document to the macOS screenshot folder the way auto-save does: full-resolution PNG (same pixels as
+/// Saves a document to the save folder (`SaveFolder`: the one chosen in Settings, else the macOS screenshot
+/// folder) the way auto-save does: full-resolution PNG (same pixels as
 /// ⌘S), named for `capturedAt` (“Screenshot <date> at <time>.png”), with ` (2)`… so nothing is overwritten.
 /// Used by the editor's auto-save and by a dismissed floating thumbnail.
 enum ScreenshotSaver {
     static func save(_ doc: MarkupDocument, capturedAt: Date) -> Result<URL, AutoSaveFailure> {
-        let folder = ScreenshotFolder.current()
+        let folder = SaveFolder.current()
         let url = UniqueFileName.url(in: folder, name: Exporter.defaultFileName(for: capturedAt),
                                      exists: { FileManager.default.fileExists(atPath: $0.path) })
         do {

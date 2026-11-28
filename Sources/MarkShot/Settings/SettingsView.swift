@@ -38,6 +38,10 @@ struct SettingsView: View {
         SettingsKeys.showFloatingThumbnailDefault
     /// Display name of the macOS screenshot folder; re-read whenever the Settings window becomes key.
     @State private var screenshotFolderName = ""
+    /// Where saving goes now (the chosen folder, or the macOS one); re-read with the folder name.
+    @State private var saveFolder: SaveLocation.Resolved?
+    /// The folder chosen in Settings, nil for the macOS screenshot folder.
+    @State private var customFolderPath: String?
     @State private var messages: [CaptureMode: String] = [:]
     @State private var launchAtLogin = false
     @State private var launchNeedsApproval = false
@@ -70,12 +74,13 @@ struct SettingsView: View {
                     note("To open Settings again, open MarkShot from Applications or Spotlight.")
                 }
                 Toggle("Save screenshots when closing the editor", isOn: $autoSaveOnClose)
-                note("Saved to \(screenshotFolderName) as “Screenshot <date> at <time>.png”.")
+                saveFolderRow
+                note("Saved to \(saveFolderName) as “Screenshot <date> at <time>.png”.")
                 Toggle("Show floating thumbnail after a capture", isOn: $showFloatingThumbnail)
                 // The folder name is re-read when Settings becomes key; the auto-save toggle above updates
                 // this caption as soon as it changes, since both read the same stored value.
                 note(autoSaveOnClose
-                     ? "If you ignore it, it’s saved to \(screenshotFolderName)."
+                     ? "If you ignore it, it’s saved to \(saveFolderName)."
                      : "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it.")
             }
 
@@ -168,10 +173,64 @@ struct SettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    // MARK: - Auto-save
+    // MARK: - Save folder
+
+    private var macOSFolderTitle: String { "macOS Screenshot Folder (\(screenshotFolderName))" }
+
+    private var saveFolderName: String {
+        saveFolder.map { FileManager.default.displayName(atPath: $0.url.path) } ?? screenshotFolderName
+    }
+
+    /// "Save to:" with a menu: the macOS screenshot folder, the chosen folder, Choose…. Used by auto-save, the
+    /// thumbnail and both Save… panels. A chosen folder that isn't there gets a warning; saving falls back.
+    @ViewBuilder
+    private var saveFolderRow: some View {
+        HStack(spacing: 8) {
+            Text("Save to:")
+            Menu(customFolderPath.map { FileManager.default.displayName(atPath: $0) } ?? macOSFolderTitle) {
+                Button(macOSFolderTitle) { setCustomFolder(nil) }
+                if let customFolderPath {
+                    Button(FileManager.default.displayName(atPath: customFolderPath)) {}
+                        .disabled(true)
+                }
+                Divider()
+                Button("Choose…") { chooseFolder() }
+            }
+            .fixedSize()
+        }
+        if let customFolderPath, saveFolder?.customMissing == true {
+            warning("“\(FileManager.default.displayName(atPath: customFolderPath))” isn’t available; saving to \(screenshotFolderName) instead.")
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.message = "Choose where MarkShot saves screenshots."
+        panel.directoryURL = SaveFolder.current()
+        let done: (NSApplication.ModalResponse) -> Void = { response in
+            if response == .OK, let url = panel.url { setCustomFolder(url.path) }
+        }
+        if let window = NSApp.windows.first(where: { SettingsWindowController.shared.owns($0) }) {
+            panel.beginSheetModal(for: window, completionHandler: done)
+        } else {
+            done(panel.runModal())
+        }
+    }
+
+    private func setCustomFolder(_ path: String?) {
+        SaveFolder.customPath = path
+        readScreenshotFolder()
+    }
 
     private func readScreenshotFolder() {
         screenshotFolderName = FileManager.default.displayName(atPath: ScreenshotFolder.current().path)
+        customFolderPath = SaveFolder.customPath
+        saveFolder = SaveFolder.resolved()
     }
 
     // MARK: - Launch at login

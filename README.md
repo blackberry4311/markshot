@@ -2,7 +2,7 @@
 
 A lightweight macOS menu bar app for taking a screenshot, annotating it, and pasting it into a bug report or ticket in a few seconds.
 
-- **Capture:** region, window or full screen, using the system's own picker and shutter sound.
+- **Capture:** region, window or full screen (the display the mouse is on), using the system's own picker and shutter sound.
 - **Annotate:** arrows, lines, rectangles, ellipses, text, callouts, numbered steps, highlighter, pixelate (for redacting) and crop. Everything stays editable until you export.
 - **Export:**
   - **⌘C** copies at full Retina resolution.
@@ -59,10 +59,10 @@ After a capture, a preview of it slides in at the bottom-right of the screen you
 - **Right-click** (or Control-click) it for a menu. The timer is paused while the menu, or anything it opens, is up.
   - **Open in Editor**: the same as a click.
   - **Copy**: copies the image at full resolution (as ⌘C in the editor), then the thumbnail goes away by the rule below.
-  - **Save…**: a save panel opens at the screenshot folder with the capture time as the name. After saving, the thumbnail goes away and is not auto-saved again; cancel keeps it.
+  - **Save…**: a save panel opens at the save folder with the capture time as the name. After saving, the thumbnail goes away and is not auto-saved again; cancel keeps it.
   - **Share…**: the macOS share picker. After you choose a service and it shares the image the thumbnail goes away by the rule below; closing the picker, or choosing a service and then cancelling its own sheet, keeps it.
   - **Delete**: discards the capture; it is never saved.
-- What happens when it goes away without a click follows **Save screenshots when closing the editor**: on, the capture is saved to the screenshot folder with its capture time as the name (the same folder and naming as auto-save); off, it is discarded. If the save fails, the editor opens with the capture and says why, so nothing is lost.
+- What happens when it goes away without a click follows **Save screenshots when closing the editor**: on, the capture is saved to the save folder with its capture time as the name (the same folder and naming as auto-save); off, it is discarded. If the save fails, the editor opens with the capture and says why, so nothing is lost.
 - Several captures stack upward from the corner, newest at the bottom. When the next one wouldn't fit, the oldest goes away (saved or discarded as above).
 - Quitting MarkShot resolves the thumbnails the same way, once the quit is certain. With auto-save on, thumbnails are saved first, before editors; if anything then fails and the quit is cancelled, those thumbnails stay saved (a thumbnail that can't be saved opens in the editor instead). With auto-save off, thumbnails are discarded only once you confirm Quit; Cancel keeps them.
 
@@ -77,7 +77,7 @@ Open **Settings…** (⌘,) from the menu bar icon, or from the MarkShot menu wh
 - **Show icon in menu bar** hides or shows the camera icon. With the icon hidden, open MarkShot again from Applications or Spotlight to get Settings back (this also works while it is running, as long as no editor or Settings window is open; with one open, opening MarkShot again just brings it forward). The shortcuts keep working without the icon.
 - **Show floating thumbnail after a capture** (on by default) shows a [floating thumbnail](#floating-thumbnail) after each capture instead of opening the editor straight away. The caption under it says what happens to a thumbnail you ignore: "If you ignore it, it’s saved to <folder>." with auto-save on, or "If you ignore it, it’s discarded. Turn on ‘Save screenshots when closing the editor’ to keep it." with it off.
 - **Save screenshots when closing the editor** (off by default) saves each screenshot as a PNG when you close its editor, like the macOS screenshot tool:
-  - **Folder:** the macOS screenshot location (set in macOS's ⇧⌘5 → Options), if that folder exists; otherwise your Desktop. The caption under the switch shows the folder, and is updated when you come back to the Settings window. MarkShot has no folder setting of its own.
+  - **Folder (Save to:)**: by default the macOS screenshot location (set in macOS's ⇧⌘5 → Options), if that folder exists; otherwise your Desktop. **Save to:** under the switch picks another folder with **Choose…** (and switches back with **macOS Screenshot Folder**); MarkShot never changes the macOS setting. The same folder is used by the floating thumbnail and by the editor's and thumbnail's **Save…** panels. If the chosen folder isn't there (an unplugged drive), MarkShot saves to the macOS screenshot folder instead and Settings says so. The captions show the folder, and are updated when you come back to the Settings window.
   - **Name:** `Screenshot yyyy-MM-dd at HH.mm.ss.png`, with the capture time for captures (the moment of the shot, to the second) and the closing time for opened images. If the name is taken, ` (2)`, ` (3)`… is added; nothing is overwritten.
   - **Captures** are always saved, even untouched or already copied. **Opened images** (Open Image…) are saved only if you annotated or cropped them, always as a new file; the original is never changed. Nothing is saved again if you already saved the same content with ⌘S.
   - With it on, closing (⌘W, close button) and quitting save without asking. If a save fails (for example the folder isn't writable), the window stays open and a sheet says why and which folder; on quit, the screenshots that saved close, the ones that didn't stay open, and MarkShot doesn't quit.
@@ -103,6 +103,7 @@ The **Share** button in the editor toolbar (after Save) opens the standard macOS
 - The pen draws freehand; each stroke is one shape you can select, move, recolour or delete.
 - The highlighter has its own colour, yellow by default. All other tools share one colour.
 - Colours: six one-click swatches (red, orange, yellow, green, blue, black), then a rainbow **custom** swatch. Clicking it opens the macOS colour panel right under the swatch (wheel, sliders, hex, your saved colours, and an eyedropper to match a colour already in the screenshot); each pick recolours the selection, or sets the colour for the next shape, as one undo step. The custom swatch then shows your last custom colour, kept across editors and launches, so one click reuses it. The panel works for the editor you're in and closes with it.
+- Callout text and step numbers are white, or dark on a light colour (yellow, or a light custom colour), so they stay readable.
 
 ### Editor shortcuts
 
@@ -144,7 +145,7 @@ swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns
 | `Sources/MarkShot/` | The app: menu bar, global shortcuts, Settings window, permission check, and the editor (canvas, toolbar, inline text editor). |
 | `Tests/MarkShotCoreTests/` | Tests for the core library. |
 | `scripts/` | `build-app.sh` (bundle, sign, install) and `make-icon.swift` (app icon). |
-| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.11). |
+| `docs/superpowers/specs/` | Design documents for each version (v0.1–v0.12). |
 | `docs/superpowers/plans/` | Implementation plans for each version. |
 | `docs/manual-test-checklist.md` | Hand-test checklist for behaviour that needs a screen. |
 | `docs/backlog.md` | Known small issues. |
@@ -153,16 +154,12 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 
 ## TODO
 
-- [ ] **Full-screen capture on every display**, not just the main one.
 - [ ] **Scrolling / panoramic capture** for long web pages and logs. This was deliberately left out of v0.1.
 - [ ] **Distribution:** a Developer ID signature, notarization and a DMG, so the app can run on other Macs.
-- [ ] **Own save folder option.** Auto-save follows the macOS screenshot folder (set in ⇧⌘5 → Options); add a "Choose…" override in Settings for people who want MarkShot files kept apart.
 - [ ] **Keyboard shortcut and menu item for Share** (today it is only the toolbar button).
-- [ ] **Thumbnail on the captured screen.** The floating thumbnail appears on the screen under the mouse when the capture ends, which can differ from the screen that was captured (e.g. a full-screen capture of the main display with the mouse on another).
 - [ ] **Recover a discarded capture.** With auto-save off, an ignored thumbnail is thrown away, and Delete (⌘⌫, one key away from ⌫) throws an editor's capture away with its annotations; a short "Undo" (or a recent-captures list in the menu bar) would make both safe.
 - [ ] **Faster drawing with many large strokes.** The canvas redraws every annotation with its shadow on each drag event. With about 10 full-image scribbles, drawing the next one drops to about 5 fps. Cache the committed annotations in a bitmap during a drawing gesture and draw only the preview on top.
-- [ ] **Readable text on light custom colours.** Callout and step numbers are always white, which is hard to read on a very light custom colour; switch to black text above a brightness threshold.
-- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–199 for v0.6–v0.11.1 and the ⌘Q change have not been checked by hand yet).
+- [ ] **Run the manual checklist** (`docs/manual-test-checklist.md`, items 105–210 for v0.6–v0.12 and the ⌘Q change have not been checked by hand yet).
 
 ### Done
 - [x] Take over the macOS screenshot shortcuts (⇧⌘4 / ⇧⌘3), with a warning while macOS still owns them (v0.6).
@@ -177,3 +174,6 @@ The app UI isn't covered by automated tests. Use `docs/manual-test-checklist.md`
 - [x] Delete button in the editor (trash, ⌘⌫, File ▸ Delete Screenshot): throws a capture away without asking or saving (v0.10).
 - [x] Any colour: a custom swatch opens the macOS colour panel (wheel, hex, eyedropper), and remembers the last custom colour (v0.11).
 - [x] The colour panel opens right under the custom swatch (above it near the bottom of the screen), always on screen (v0.11.1).
+- [x] Readable text on light colours: callout text and step numbers turn dark on light fills (yellow and light custom colours) (v0.12).
+- [x] Full Screen captures the display the mouse is on, not always the main one; the floating thumbnail then shows on the captured screen too (v0.12).
+- [x] Own save folder: **Save to:** in Settings (macOS screenshot folder, or Choose…), used by auto-save, the thumbnail and both Save… panels (v0.12).

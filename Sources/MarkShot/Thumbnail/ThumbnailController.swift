@@ -340,7 +340,7 @@ final class ThumbnailController {
         beginBusy(thumbnail)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.directoryURL = ScreenshotFolder.current()
+        panel.directoryURL = SaveFolder.current()
         panel.nameFieldStringValue = Exporter.defaultFileName(for: thumbnail.capturedAt)
         let saved = runWithAppActive { () -> Bool in
             guard panel.runModal() == .OK, let url = panel.url else { return false }
